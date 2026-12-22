@@ -1,4 +1,0 @@
-Target dependency graph (2 targets)
-Target 'AllExcludingTests' in project 'Aggregate'
-➜ Explicit dependency on target 'Cutroom-product' in project 'Cutroom'
-Target 'Cutroom-product' in project 'Cutroom' (no dependencies)
