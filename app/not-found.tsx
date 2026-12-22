@@ -1,3 +1,5 @@
+'use client'
+
 import Link from 'next/link'
 import { SearchX } from 'lucide-react'
 import { AuthPrompt } from '@/components/auth/auth-prompt'
