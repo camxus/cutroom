@@ -74,7 +74,7 @@ export function SignInPanel({ onDone, signUpNext, heading = 'h1' }: { onDone: ()
         {pending ? 'Signing in…' : 'Sign in'}
       </Button>
       <div className="flex items-center justify-between gap-2 border-t pt-4">
-        <span className="text-sm text-muted-foreground">New to Cutroom?</span>
+        <span className="text-sm text-muted-foreground">New to cutONE?</span>
         <Button type="button" variant="outline" size="sm" onClick={() => router.push(`/sign-up?next=${encodeURIComponent(signUpNext)}`)}>Sign up</Button>
       </div>
       {USE_MOCKS && (
@@ -102,7 +102,7 @@ export function SignInForm() {
           <span className="flex size-7 items-center justify-center rounded-[3px] bg-primary text-primary-foreground">
             <Clapperboard className="size-4" aria-hidden="true" />
           </span>
-          <span className="text-lg font-semibold tracking-tight">Cutroom</span>
+          <span className="text-lg font-semibold tracking-tight">cutONE</span>
         </div>
         <SignInPanel onDone={() => router.push(next)} signUpNext={next} />
         {session && <Link href="/" className="text-center text-sm text-primary hover:underline">Back to workspaces</Link>}

@@ -4,21 +4,21 @@
             "type": "swift",
             "request": "launch",
             "args": [],
-            "cwd": "${workspaceFolder:cutroom-mac-swift-v27}/mac",
-            "name": "Debug Cutroom (mac)",
-            "target": "Cutroom",
+            "cwd": "${workspaceFolder:cutONE-mac-swift-v27}/mac",
+            "name": "Debug cutONE (mac)",
+            "target": "cutONE",
             "configuration": "debug",
-            "preLaunchTask": "swift: Build Debug Cutroom (mac)"
+            "preLaunchTask": "swift: Build Debug cutONE (mac)"
         },
         {
             "type": "swift",
             "request": "launch",
             "args": [],
-            "cwd": "${workspaceFolder:cutroom-mac-swift-v27}/mac",
-            "name": "Release Cutroom (mac)",
-            "target": "Cutroom",
+            "cwd": "${workspaceFolder:cutONE-mac-swift-v27}/mac",
+            "name": "Release cutONE (mac)",
+            "target": "cutONE",
             "configuration": "release",
-            "preLaunchTask": "swift: Build Release Cutroom (mac)"
+            "preLaunchTask": "swift: Build Release cutONE (mac)"
         }
     ]
 }

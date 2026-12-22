@@ -22,7 +22,7 @@ export async function saveRoles(roles: string[]) {
   if (!user) throw new Error('Sign in to save your roles.')
   const all = ['video_editor', 'manager', 'client']
   check(await supabase().from('user_roles').upsert(all.map((role) => ({ user_id: user.id, role, enabled: roles.includes(role) })), { onConflict: 'user_id,role' }))
-  window.dispatchEvent(new Event('cutroom:roles-changed'))
+  window.dispatchEvent(new Event('cutONE:roles-changed'))
 }
 export const signIn = async (email: string, password: string) => void check(await supabase().auth.signInWithPassword({ email, password }))
 export const signOut = async () => void check(await supabase().auth.signOut())

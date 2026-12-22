@@ -1,4 +1,4 @@
-# Cutroom for Mac (Swift)
+# cutONE for Mac (Swift)
 
 The window, menus, glass, file panels and local server are Swift (`mac/`). The screens are the existing React app.
 
@@ -6,7 +6,7 @@ On a Mac with Xcode, Node 24 and pnpm:
 
     pnpm mac
 
-The result is `mac/dist/Cutroom.dmg`. Without a Mac, push to GitHub and run the "Build Mac app" action.
+The result is `mac/dist/cutONE.dmg`. Without a Mac, push to GitHub and run the "Build Mac app" action.
 The app is not notarized: on first launch allow it in System Settings > Privacy & Security.
 
 ## Accounts (Supabase)

@@ -56,7 +56,7 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
         <span className="flex size-6 items-center justify-center rounded-[3px] bg-primary text-primary-foreground">
           <Clapperboard className="size-3.5" aria-hidden="true" />
         </span>
-        <span className="text-sm font-semibold tracking-tight">Cutroom</span>
+        <span className="text-sm font-semibold tracking-tight">cutONE</span>
       </div>
       <div className="flex flex-col gap-0.5 p-2">
         <Link

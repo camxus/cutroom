@@ -1,6 +1,6 @@
-# Cutroom
+# cutONE
 
-Cutroom is a Mac desktop app built with Swift (window, menus, glass, file panels, local server) and an existing React/Next.js web app for its screens.
+cutONE is a Mac desktop app built with Swift (window, menus, glass, file panels, local server) and an existing React/Next.js web app for its screens.
 
 ## Requirements
 
@@ -21,10 +21,10 @@ This runs `mac/build.sh`, which:
 1. Installs frontend dependencies
 2. Builds the Next.js app
 3. Builds the Swift app in release mode
-4. Packages `mac/dist/Cutroom.app`
-5. Creates `mac/dist/Cutroom.dmg`
+4. Packages `mac/dist/cutONE.app`
+5. Creates `mac/dist/cutONE.dmg`
 
-The result is `mac/dist/Cutroom.dmg`.
+The result is `mac/dist/cutONE.dmg`.
 
 ## Accounts (Supabase)
 

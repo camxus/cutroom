@@ -16,4 +16,4 @@ jobs:
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
           NEXT_PUBLIC_WEB_URL: ${{ vars.NEXT_PUBLIC_WEB_URL }}
       - uses: actions/upload-artifact@v4
-        with: { name: Cutroom-dmg, path: mac/dist/Cutroom.dmg }
+        with: { name: cutONE-dmg, path: mac/dist/cutONE.dmg }

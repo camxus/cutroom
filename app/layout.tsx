@@ -15,7 +15,7 @@ const inter = Inter({ subsets: ['latin'], variable: '--font-inter' })
 const jetbrains = JetBrains_Mono({ subsets: ['latin'], variable: '--font-jetbrains' })
 
 export const metadata: Metadata = {
-  title: 'Cutroom — Video production management',
+  title: 'cutONE — Video production management',
   description:
     'Manage video jobs, shared assets, client reviews, revision limits and deliverables in one workspace.',
   generator: 'v0.app',

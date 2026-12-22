@@ -8,7 +8,7 @@ import type {
   Workspace,
 } from './types'
 
-export const MANAGER: Person = { name: 'Alex Morgan', email: 'alex@cutroom.studio' }
+export const MANAGER: Person = { name: 'Alex Morgan', email: 'alex@cutONE.studio' }
 
 export const DEMO_CLIENTS: Person[] = [
   { name: 'Priya Shah', email: 'priya@northwind.co' },

@@ -11,7 +11,7 @@ import { load, save, dataKey } from './persist'
 /** `roles` are the views this user chose in their settings. `manager` is true when they may use the manager view. */
 export interface Session { email: string; manager: boolean; roles: string[] }
 
-export const ROLES_CHANGED = 'cutroom:roles-changed'
+export const ROLES_CHANGED = 'cutONE:roles-changed'
 
 /** A video editor is always a manager. Someone with no saved role is a client. */
 export function normalizeRoles(roles: string[]): string[] {
@@ -34,7 +34,7 @@ async function fetchRoles(user: User): Promise<string[]> {
 /** With Supabase, its session is the truth. Without it, the sign-in is remembered on this device. */
 /** Demo mode opens signed in as the demo manager, until someone signs out or signs in. */
 function firstSession(): Session | null {
-  if (USE_MOCKS && typeof window !== 'undefined' && localStorage.getItem(`cutroom:${dataKey('session')}`) === null) {
+  if (USE_MOCKS && typeof window !== 'undefined' && localStorage.getItem(`cutONE:${dataKey('session')}`) === null) {
     return sessionOf(MANAGER.email, ['manager'])
   }
   const saved = load<Partial<Session> | null>(dataKey('session'), null)

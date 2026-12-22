@@ -94,7 +94,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
         veilWindow.presize = { [weak self] size in self?.presize(size) }
         veilWindow.fill = { [weak self] in self?.fill() }
         window = veilWindow
-        window.title = "Cutroom"
+        window.title = "cutONE"
         window.delegate = self
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
@@ -128,7 +128,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
             if ok { self.web.load(URLRequest(url: URL(string: "http://localhost:\(Server.port)/")!)) }
             else {
                 let alert = NSAlert()
-                alert.messageText = "Cutroom could not start. Another copy may be open."
+                alert.messageText = "cutONE could not start. Another copy may be open."
                 alert.runModal()
                 NSApp.terminate(nil)
             }
@@ -240,7 +240,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
             item.submenu = sub
             main.addItem(item)
         }
-        menu("Cutroom", [("Hide Cutroom", #selector(NSApplication.hide(_:)), "h"), ("Quit Cutroom", #selector(NSApplication.terminate(_:)), "q")])
+        menu("cutONE", [("Hide cutONE", #selector(NSApplication.hide(_:)), "h"), ("Quit cutONE", #selector(NSApplication.terminate(_:)), "q")])
         menu("Edit", [("Undo", Selector(("undo:")), "z"), ("Redo", Selector(("redo:")), "Z"), ("Cut", #selector(NSText.cut(_:)), "x"),
                       ("Copy", #selector(NSText.copy(_:)), "c"), ("Paste", #selector(NSText.paste(_:)), "v"), ("Select All", #selector(NSText.selectAll(_:)), "a")])
         addViewMenu(main)

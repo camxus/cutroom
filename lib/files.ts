@@ -5,7 +5,7 @@ import { enqueue } from './upload-queue'
 
 function run<T>(mode: IDBTransactionMode, op: (s: IDBObjectStore) => IDBRequest<T>) {
   return new Promise<T>((done, fail) => {
-    const open = indexedDB.open('cutroom', 1)
+    const open = indexedDB.open('cutONE', 1)
     open.onupgradeneeded = () => open.result.createObjectStore('files')
     open.onerror = () => fail(open.error)
     open.onsuccess = () => {
