@@ -19,6 +19,7 @@ import { downloadInvoice, invoiceNumber, money, totals } from '@/lib/invoice'
 import { StatusLozenge } from '@/components/status-lozenge'
 import { useStore } from '@/lib/store'
 import { EditableText } from '@/components/editable-text'
+import { EditableTitle } from '@/components/editable-title'
 import { Stamped } from '@/components/stamped'
 import { DuplicateProjectDialog } from './duplicate-project-dialog'
 import { JobEstimate, PriorityMenu, RequestActions } from '@/components/job/job-controls'
@@ -34,6 +35,7 @@ export function ProjectView({ wsId, projectId }: { wsId: string; projectId: stri
   const [busy, setBusy] = React.useState(false)
   const [tab, setTab] = React.useState('Project')
   const [requesting, setRequesting] = React.useState(false)
+  const [creating, setCreating] = React.useState(false)
   const { role, viewAs } = useStore()
   const visiting = useSearchParams().get('shared') === '1'
   const ws = workspaces.find((w) => w.id === wsId)
@@ -50,7 +52,7 @@ export function ProjectView({ wsId, projectId }: { wsId: string; projectId: stri
   const items = Object.fromEntries(projects.map((x) => [x.id, x.name]))
 
   return (
-    <AppShell crumbs={[{ label: 'Workspaces', href: '/' }, { label: ws?.client ?? 'Workspace', href: `/w?ws=${wsId}` }, { label: p?.name ?? 'Project' }]}>
+    <AppShell crumbs={[{ label: 'Workspaces', href: '/' }, { label: ws?.client ?? 'Workspace', href: `/w?ws=${wsId}` }]}>
       <AccessGate ws={ws} projectId={p ? projectId : undefined}>
         {(access) => {
           if (!ws || !p) return <p className="p-6">Project not found. <Link className="text-primary underline" href={`/w?ws=${wsId}&tab=projects`}>Back to projects</Link></p>
@@ -75,7 +77,7 @@ export function ProjectView({ wsId, projectId }: { wsId: string; projectId: stri
           const text = (label: string, key: 'notes') => (
             <section className={card}>
               <h2 className="font-semibold">{label}</h2>
-              <EditableText value={p[key] ?? ''} canEdit={manage} onSave={(v) => save({ ...p, [key]: v })} />
+              <EditableText value={p[key] ?? ''} canEdit={manage} onSave={(v) => save({ ...p, [key]: v })} placeholder="Add notes" />
             </section>
           )
           return (
@@ -84,7 +86,9 @@ export function ProjectView({ wsId, projectId }: { wsId: string; projectId: stri
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="flex min-w-0 flex-col gap-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h1 className="text-xl font-semibold tracking-tight text-balance">{p.name}</h1>
+                      <h1 className="text-xl font-semibold tracking-tight text-balance">
+                        <EditableTitle value={p.name} canEdit={access !== 'view'} onSave={(name) => save({ ...p, name })} label="Project name" placeholder="Add a project name" emptyText="Untitled project" className="text-xl font-semibold tracking-tight" />
+                      </h1>
                       {isPublic
                         ? <Badge variant="info"><Globe aria-hidden="true" />Public</Badge>
                         : <Badge variant="neutral"><Lock aria-hidden="true" />Private</Badge>}
@@ -96,7 +100,9 @@ export function ProjectView({ wsId, projectId }: { wsId: string; projectId: stri
                     {manage && <DuplicateProjectDialog wsId={wsId} project={p} />}
                     {access === 'contribute' && role === 'client' && <Button onClick={() => setRequesting(true)}><Plus aria-hidden="true" />Request job</Button>}
                     {access === 'contribute' && role === 'client' && <CreateJobsDialog ws={ws} open={requesting} onOpenChange={setRequesting} />}
+                    {manage && <CreateJobsDialog ws={ws} open={creating} onOpenChange={setCreating} />}
                     <Button variant="outline" render={<Link href={`/deliverables?ws=${wsId}&project=${p.id}`} />} nativeButton={false}>View deliverables</Button>
+                    {manage && <Button onClick={() => setCreating(true)}><Plus aria-hidden="true" />Create job</Button>}
                     {access !== 'view' && <Button disabled={busy || !list.length} onClick={invoice}>
                       {busy && <Loader2 className="animate-spin" aria-hidden="true" />}{busy ? 'Generating invoice…' : 'Download invoice'}
                     </Button>}
