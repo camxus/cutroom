@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { Link2Off } from 'lucide-react'
 import { projectSharing, projectsOf, useAllProjects } from '@/lib/projects'
 import { useStore } from '@/lib/store'
+import { AuthPrompt } from '@/components/auth/auth-prompt'
 import { AppShell } from '@/components/shell/app-shell'
 import { EmptyState } from '@/components/shell/access-gate'
 
@@ -33,6 +34,7 @@ export function ShareRedirect({ token }: { token: string }) {
           icon={Link2Off}
           title="This link is invalid"
           description="The share link may have been regenerated or revoked. Ask the workspace owner for a new one."
+          action={<AuthPrompt />}
         />
       )}
     </AppShell>

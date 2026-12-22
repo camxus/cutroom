@@ -10,6 +10,20 @@ export async function signUp(v: { first: string; last: string; email: string; pa
   const { data } = check(await supabase().auth.signUp({ email: v.email, password: v.password, options: { ...redirect(), data: { first_name: v.first, last_name: v.last, roles } } }))
   return !!data.session
 }
+/** The roles this user chose, stored in their account. Signed-in users only. */
+export async function loadRoles(): Promise<string[]> {
+  const { data: { user } } = await supabase().auth.getUser()
+  if (!user) return []
+  const { data } = check(await supabase().from('user_roles').select('role').eq('user_id', user.id).eq('enabled', true))
+  return (data ?? []).map((r: { role: string }) => r.role)
+}
+export async function saveRoles(roles: string[]) {
+  const { data: { user } } = await supabase().auth.getUser()
+  if (!user) throw new Error('Sign in to save your roles.')
+  const all = ['video_editor', 'manager', 'client']
+  check(await supabase().from('user_roles').upsert(all.map((role) => ({ user_id: user.id, role, enabled: roles.includes(role) })), { onConflict: 'user_id,role' }))
+  window.dispatchEvent(new Event('cutroom:roles-changed'))
+}
 export const signIn = async (email: string, password: string) => void check(await supabase().auth.signInWithPassword({ email, password }))
 export const signOut = async () => void check(await supabase().auth.signOut())
 export const updateProfile = async (first_name: string, last_name: string) => void check(await supabase().auth.updateUser({ data: { first_name, last_name } }))

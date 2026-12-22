@@ -48,6 +48,14 @@ export function AccountSettings() {
     const { data } = supabase().auth.onAuthStateChange((_, s) => setUser(s?.user ?? null))
     return () => data.subscription.unsubscribe()
   }, [on])
+  // The roles saved on the account decide which views this person can use.
+  React.useEffect(() => {
+    if (!user) return
+    account.loadRoles().then((r) => {
+      setRoles(r)
+      setSaved(JSON.stringify([r, load('muted', [])]))
+    }).catch(() => {})
+  }, [user?.id])
   const initial: Record<string, string> = { first: user?.user_metadata.first_name ?? '', last: user?.user_metadata.last_name ?? '' }
   const value = (k: string) => edits[k] ?? initial[k] ?? ''
   const dirty = JSON.stringify([roles, muted]) !== saved || Object.keys(edits).some((k) => value(k) !== (initial[k] ?? ''))
@@ -59,6 +67,7 @@ export function AccountSettings() {
     save('roles', withManager(roles)); save('muted', muted); setSaved(JSON.stringify([roles, muted]))
     try {
       if (user) {
+        await account.saveRoles(withManager(roles))
         if ((edits.next || edits.current) && !(edits.next && edits.current)) throw new Error('Enter both your current and new password.')
         if (value('first') !== initial.first || value('last') !== initial.last) { await account.updateProfile(value('first'), value('last')); done('first', 'last') }
         if (edits.next) { await account.changePassword(user.email!, edits.current, edits.next); done('current', 'next') }

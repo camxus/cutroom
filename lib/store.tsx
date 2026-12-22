@@ -37,6 +37,8 @@ interface StoreValue {
   role: Role
   /** A signed-in manager can look at the app as a client or a visitor. */
   viewAs: (role: Role, email?: string) => void
+  /** The views this user may switch between, from their saved roles. */
+  allowedViews: Role[]
   session: Session | null
   clientEmail: string | null
   signIn: (s: Session) => void
@@ -84,8 +86,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const auth = useSession()
   const session = auth.session ?? null
   const [view, setView] = React.useState<{ role: Role; email?: string }>({ role: 'manager' })
-  const role: Role = !session ? 'public' : session.manager ? view.role : 'client'
-  const clientEmail = !session ? null : !session.manager ? session.email : role === 'client' ? (view.email ?? null) : null
+  // A person can only view as a role they have added in their user settings.
+  const allowed: Role[] = session ? [...(session.manager ? (['manager'] as const) : []), ...(session.roles.includes('client') || !session.manager ? (['client'] as const) : [])] : []
+  const role: Role = !session ? 'public' : view.role === 'public' || allowed.includes(view.role) ? view.role : allowed[0]
+  const clientEmail = !session ? null : role === 'client' ? session.email : null
   const [workspaces, setWorkspaces] = React.useState<Workspace[]>(() => stored('workspaces', INITIAL_WORKSPACES))
   React.useEffect(() => save(dataKey('workspaces'), workspaces), [workspaces])
   const [jobs, setJobs] = React.useState<Job[]>(() => stored('jobs', INITIAL_JOBS))
@@ -181,7 +185,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const value: StoreValue = {
     role,
-    viewAs: (next, email) => setView({ role: next, email }),
+    viewAs: (next, email) => {
+      if (!session || (next !== 'public' && !allowed.includes(next))) return
+      setView({ role: next, email })
+    },
+    allowedViews: allowed,
     session,
     clientEmail,
     signIn: (s) => { setView({ role: 'manager' }); auth.signIn(s) },

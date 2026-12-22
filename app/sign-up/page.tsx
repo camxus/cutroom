@@ -17,12 +17,14 @@ export default function Page() {
       {!who ? (
         <Fields action="Next" onSubmit={setWho} fields={[['first', 'First name'], ['last', 'Last name'], ['email', 'Email', 'email'], ['password', 'Password (8 characters or more)', 'password']]} />
       ) : (
-        <RoleSelect label="Finish" only="video_editor" onDone={async (roles) => {
-          if (!connected()) return router.push('/')
+        <RoleSelect label="Finish" onDone={async (roles) => {
+          const next = new URLSearchParams(window.location.search).get('next')
+          const to = next?.startsWith('/') && !next.startsWith('//') ? next : '/'
+          if (!connected()) return router.push(to)
           try {
             const signedIn = await signUp(who as { first: string; last: string; email: string; password: string }, roles)
             toast.success(signedIn ? 'Account created' : 'Check your email to verify your account')
-            router.push('/')
+            router.push(signedIn ? to : '/sign-in')
           } catch (e) { toast.error(e instanceof Error ? e.message : 'Sign-up failed') }
         }} />
       )}

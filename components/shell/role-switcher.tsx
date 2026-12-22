@@ -7,13 +7,11 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { projectSharing, projectsOf, useAllProjects } from '@/lib/projects'
 import { useStore } from '@/lib/store'
 import type { Role } from '@/lib/types'
 
 export function RoleSwitcher() {
-  const { role, session, clientEmail, viewAs, signOut, actorName, workspaces } = useStore()
-  const projects = useAllProjects()
+  const { role, session, viewAs, signOut, actorName, allowedViews } = useStore()
   const router = useRouter()
 
   if (!session) {
@@ -25,34 +23,23 @@ export function RoleSwitcher() {
     )
   }
 
-  // Only a signed-in manager can switch views. The client views are the people invited to a project.
-  const invited = session.manager
-    ? [...new Set(workspaces.flatMap((w) => projectsOf(projects, w.id).flatMap((p) => projectSharing(p, w).invites.map((i) => i.email.toLowerCase()))))]
-    : []
+  // Only the views this person added in their settings can be chosen.
   const items: Record<string, string> = {
-    manager: 'Manager',
-    ...Object.fromEntries(invited.map((e) => [`client:${e}`, `Client: ${e}`])),
-    public: 'Public visitor',
+    ...(allowedViews.includes('manager') ? { manager: 'Manager' } : {}),
+    ...(allowedViews.includes('client') ? { client: 'Client' } : {}),
+    ...(role === 'public' ? { public: 'Public visitor' } : {}),
   }
-  const who = session.manager ? (role === 'manager' ? actorName : session.email) : session.email
+  const who = role === 'manager' ? actorName : session.email
 
   return (
     <div className="flex items-center gap-2">
-      {session.manager && (
+      {allowedViews.length > 1 && (
         <>
           <label htmlFor="view-as" className="hidden items-center gap-1 text-xs font-medium text-muted-foreground lg:flex">
             <Eye className="size-3.5" aria-hidden="true" />
             View as
           </label>
-          <Select
-            value={role === 'client' ? `client:${clientEmail}` : role}
-            onValueChange={(v) => {
-              if (!v) return
-              const [next, email] = String(v).split(':')
-              viewAs(next as Role, email)
-            }}
-            items={items}
-          >
+          <Select value={role} onValueChange={(v) => v && viewAs(String(v) as Role)} items={items}>
             <SelectTrigger id="view-as" size="sm" className="h-8 w-[160px]" aria-label="View as">
               <SelectValue />
             </SelectTrigger>

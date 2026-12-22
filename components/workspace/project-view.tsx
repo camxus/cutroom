@@ -3,7 +3,8 @@ import * as React from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { keep, load } from '@/lib/persist-lite'
-import { Globe, Loader2, Lock } from 'lucide-react'
+import { Globe, Loader2, Lock, Plus } from 'lucide-react'
+import { CreateJobsDialog } from './create-jobs-dialog'
 import { toast } from 'sonner'
 import { AppShell } from '@/components/shell/app-shell'
 import { AccessGate } from '@/components/shell/access-gate'
@@ -32,6 +33,7 @@ export function ProjectView({ wsId, projectId }: { wsId: string; projectId: stri
   const [update, setUpdate] = React.useState('')
   const [busy, setBusy] = React.useState(false)
   const [tab, setTab] = React.useState('Project')
+  const [requesting, setRequesting] = React.useState(false)
   const { role, viewAs } = useStore()
   const visiting = useSearchParams().get('shared') === '1'
   const ws = workspaces.find((w) => w.id === wsId)
@@ -92,6 +94,8 @@ export function ProjectView({ wsId, projectId }: { wsId: string; projectId: stri
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     {manage && <DuplicateProjectDialog wsId={wsId} project={p} />}
+                    {access === 'contribute' && role === 'client' && <Button onClick={() => setRequesting(true)}><Plus aria-hidden="true" />Request job</Button>}
+                    {access === 'contribute' && role === 'client' && <CreateJobsDialog ws={ws} open={requesting} onOpenChange={setRequesting} />}
                     <Button variant="outline" render={<Link href={`/deliverables?ws=${wsId}&project=${p.id}`} />} nativeButton={false}>View deliverables</Button>
                     {access !== 'view' && <Button disabled={busy || !list.length} onClick={invoice}>
                       {busy && <Loader2 className="animate-spin" aria-hidden="true" />}{busy ? 'Generating invoice…' : 'Download invoice'}

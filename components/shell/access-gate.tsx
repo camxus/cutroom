@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { Lock, Link2Off, SearchX } from 'lucide-react'
+import { AuthPrompt } from '@/components/auth/auth-prompt'
 import { Button } from '@/components/ui/button'
 import { useStore, type Access } from '@/lib/store'
 import type { Workspace } from '@/lib/types'
@@ -40,7 +41,7 @@ export function AccessGate({ ws, projectId, children }: { ws?: Workspace; projec
         icon={SearchX}
         title="Workspace not found"
         description="This workspace does not exist or has been removed."
-        action={<Button variant="outline" render={<Link href="/" />} nativeButton={false}>Back to workspaces</Button>}
+        action={<div className="flex items-center gap-2"><AuthPrompt /><Button variant="outline" render={<Link href="/" />} nativeButton={false}>Back to workspaces</Button></div>}
       />
     )
   }
@@ -51,6 +52,7 @@ export function AccessGate({ ws, projectId, children }: { ws?: Workspace; projec
         icon={Link2Off}
         title="This link has been revoked"
         description="The owner turned off this share link. Ask them for a new one."
+        action={<AuthPrompt />}
       />
     )
   }
@@ -60,7 +62,7 @@ export function AccessGate({ ws, projectId, children }: { ws?: Workspace; projec
         icon={Lock}
         title="Sign in required"
         description={`This ${what} is private. Sign in with an invited email address to continue.`}
-        action={<Button render={<Link href={`/sign-in?next=${encodeURIComponent(projectId ? `/project?ws=${ws.id}&id=${projectId}` : `/w?ws=${ws.id}`)}`} />} nativeButton={false}>Sign in</Button>}
+        action={<AuthPrompt />}
       />
     )
   }
@@ -70,6 +72,7 @@ export function AccessGate({ ws, projectId, children }: { ws?: Workspace; projec
         icon={Lock}
         title="You don't have access"
         description={`Your email address hasn't been invited to this ${what}. Ask the manager to invite you.`}
+        action={<AuthPrompt />}
       />
     )
   }

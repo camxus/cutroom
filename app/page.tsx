@@ -1,5 +1,5 @@
-import { WorkspacesList } from '@/components/workspace/workspaces-list'
+import { HomeGate } from '@/components/auth/home-gate'
 
 export default function Page() {
-  return <WorkspacesList />
+  return <HomeGate />
 }
