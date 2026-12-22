@@ -1,0 +1,176 @@
+'use client'
+
+import * as React from 'react'
+import Link from 'next/link'
+import { Download, GalleryHorizontalEnd, Trash2 } from 'lucide-react'
+import { AppShell } from '@/components/shell/app-shell'
+import { AccessGate, EmptyState } from '@/components/shell/access-gate'
+import { Button } from '@/components/ui/button'
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
+import { toast } from 'sonner'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { FileGrid, ViewToggle } from '@/components/files/file-grid'
+import { useStore } from '@/lib/store'
+import { STATUS_LABEL, STATUS_ORDER } from '@/lib/job-utils'
+import { downloadMany } from '@/lib/download'
+import type { AssetKind } from '@/lib/types'
+
+const TYPE_ITEMS: Record<string, string> = { all: 'All types', video: 'Videos', audio: 'Audio', document: 'Documents', photo: 'Photos', link: 'Links' }
+
+export function DeliverablesGallery({ wsId, projectId }: { wsId: string; projectId?: string }) {
+  const { workspaces, jobs, assets, deleteAssets } = useStore()
+  const [confirming, setConfirming] = React.useState(false)
+  const ws = workspaces.find((w) => w.id === wsId)
+  const [jobFilter, setJobFilter] = React.useState('all')
+  const [statusFilter, setStatusFilter] = React.useState('all')
+  const [typeFilter, setTypeFilter] = React.useState('all')
+  const [view, setView] = React.useState<'grid' | 'list'>('grid')
+  const [selected, setSelected] = React.useState<string[]>([])
+
+  const wsJobs = jobs.filter((j) => j.workspaceId === wsId && j.requestDecision !== 'declined' && (!projectId || (j.projectId ?? `${wsId}-general`) === projectId))
+  const jobById = new Map(wsJobs.map((j) => [j.id, j]))
+  const all = assets.filter((a) => a.workspaceId === wsId && a.scope === 'deliverable' && a.jobId && jobById.has(a.jobId))
+  const list = all
+    .filter((a) => jobFilter === 'all' || a.jobId === jobFilter)
+    .filter((a) => statusFilter === 'all' || jobById.get(a.jobId!)?.status === statusFilter)
+    .filter((a) => typeFilter === 'all' || a.kind === (typeFilter as AssetKind))
+    .sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt))
+  const jobItems: Record<string, string> = { all: 'All jobs', ...Object.fromEntries(wsJobs.map((j) => [j.id, `${j.key} · ${j.title}`])) }
+  const statusItems: Record<string, string> = { all: 'All statuses', ...STATUS_LABEL }
+  const allOn = list.length > 0 && list.every((a) => selected.includes(a.id))
+  const chosen = list.filter((a) => selected.includes(a.id))
+
+  return (
+    <AppShell
+      crumbs={[
+        { label: 'Workspaces', href: '/' },
+        { label: ws?.client ?? 'Workspace', href: ws ? `/w?ws=${ws.id}` : '/' },
+        { label: 'Deliverables' },
+      ]}
+    >
+      <AccessGate ws={ws} projectId={projectId}>
+        {(access) =>
+          ws && (
+            <div className="flex flex-col gap-4 p-4 md:p-6">
+              <div className="flex flex-col gap-1">
+                <h1 className="text-xl font-semibold tracking-tight">All deliverables</h1>
+                <p className="text-sm text-muted-foreground">Every delivered file across {projectId ? 'this project' : `${ws.client}'s jobs`}, tagged by revision.</p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {(
+                  [
+                    [jobFilter, setJobFilter, jobItems, 'Filter by job', 'w-56'],
+                    [statusFilter, setStatusFilter, statusItems, 'Filter by job status', 'w-44'],
+                    [typeFilter, setTypeFilter, TYPE_ITEMS, 'Filter by file type', 'w-36'],
+                  ] as const
+                ).map(([value, set, items, label, w]) => (
+                  <Select key={label} value={value} onValueChange={(v) => { set(String(v ?? 'all')); setSelected([]) }} items={items}>
+                    <SelectTrigger className={`h-8 ${w}`} aria-label={label}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {Object.entries(items)
+                        .sort(([a], [b]) => (items === statusItems ? (a === 'all' ? -1 : b === 'all' ? 1 : STATUS_ORDER.indexOf(a as never) - STATUS_ORDER.indexOf(b as never)) : 0))
+                        .map(([v, l]) => (
+                          <SelectItem key={v} value={v}>{l}</SelectItem>
+                        ))}
+                    </SelectContent>
+                  </Select>
+                ))}
+                <div className="ml-auto flex items-center gap-2">
+                  <ViewToggle view={view} onChange={setView} />
+                  <Button variant="outline" disabled={list.length === 0} onClick={() => downloadMany(list)}>
+                    <Download aria-hidden="true" />
+                    Download all ({list.length})
+                  </Button>
+                </div>
+              </div>
+
+              {list.length > 0 && (
+                <div className="flex flex-wrap items-center gap-3 rounded-[3px] border bg-card px-3 py-2">
+                  <label className="flex items-center gap-2 text-sm">
+                    <Checkbox
+                      checked={allOn}
+                      indeterminate={!allOn && chosen.length > 0}
+                      onCheckedChange={(v) => setSelected(v ? list.map((a) => a.id) : [])}
+                    />
+                    {chosen.length ? `${chosen.length} selected` : 'Select all'}
+                  </label>
+                  {chosen.length > 0 && (
+                    <div className="ml-auto flex items-center gap-2">
+                      {access === 'manage' && (
+                        <Button size="sm" variant="destructive" onClick={() => setConfirming(true)}>
+                          <Trash2 aria-hidden="true" />
+                          Delete selected
+                        </Button>
+                      )}
+                      <Button size="sm" onClick={() => downloadMany(chosen)}>
+                        <Download aria-hidden="true" />
+                        Download selected
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <AlertDialog open={confirming} onOpenChange={setConfirming}>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Delete {chosen.length} {chosen.length === 1 ? 'deliverable' : 'deliverables'}?</AlertDialogTitle>
+                    <AlertDialogDescription>Clients will no longer see {chosen.length === 1 ? 'this file' : 'these files'}, including in revision history. You can undo with Cmd+Z until you quit or switch views.</AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction
+                      variant="destructive"
+                      onClick={() => {
+                        deleteAssets(chosen.map((a) => a.id))
+                        toast.success(`Deleted ${chosen.length} ${chosen.length === 1 ? 'file' : 'files'}`)
+                        setSelected([])
+                        setConfirming(false)
+                      }}
+                    >
+                      Delete
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+
+              {list.length === 0 ? (
+                <div className="rounded-[3px] border bg-card">
+                  <EmptyState
+                    icon={GalleryHorizontalEnd}
+                    title={all.length ? 'No deliverables match your filters' : 'No deliverables yet'}
+                    description={all.length ? 'Try a different job, status or type.' : 'Deliverables appear here once the studio submits a revision.'}
+                  />
+                </div>
+              ) : (
+                <FileGrid
+                  assets={list}
+                  view={view}
+                  selectable
+                  selected={selected}
+                  onSelectedChange={setSelected}
+                  meta={(a) => {
+                    const j = jobById.get(a.jobId!)
+                    return j ? (
+                      <>
+                        <span className="font-mono">Rev {a.revision}</span>
+                        <span>·</span>
+                        <Link href={`/job?ws=${ws.id}&job=${j.id}`} className="truncate text-primary hover:underline" onClick={(e) => e.stopPropagation()}>
+                          {j.key}
+                        </Link>
+                      </>
+                    ) : null
+                  }}
+                />
+              )}
+            </div>
+          )
+        }
+      </AccessGate>
+    </AppShell>
+  )
+}

@@ -1,0 +1,19 @@
+name: Build Mac app
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: bash mac/build.sh
+        env:
+          # .env files are not in git. Set these under Settings > Secrets and variables > Actions > Variables.
+          NEXT_PUBLIC_USE_MOCKS: ${{ vars.NEXT_PUBLIC_USE_MOCKS || 'false' }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          NEXT_PUBLIC_WEB_URL: ${{ vars.NEXT_PUBLIC_WEB_URL }}
+      - uses: actions/upload-artifact@v4
+        with: { name: Cutroom-dmg, path: mac/dist/Cutroom.dmg }

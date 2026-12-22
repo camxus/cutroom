@@ -1,0 +1,17 @@
+{
+  "": {
+    "swift-dependencies": "/Users/cam/Downloads/cutroom-mac-swift-v27/mac/.build/index-build/arm64-apple-macosx/debug/Cutroom.build/primary.swiftdeps"
+  },
+  "/Users/cam/Downloads/cutroom-mac-swift-v27/mac/Sources/Cutroom/Server.swift": {
+    "dependencies": "/Users/cam/Downloads/cutroom-mac-swift-v27/mac/.build/index-build/arm64-apple-macosx/debug/Cutroom.build/Server.d",
+    "object": "/Users/cam/Downloads/cutroom-mac-swift-v27/mac/.build/index-build/arm64-apple-macosx/debug/Cutroom.build/Server.swift.o",
+    "swiftmodule": "/Users/cam/Downloads/cutroom-mac-swift-v27/mac/.build/index-build/arm64-apple-macosx/debug/Cutroom.build/Server~partial.swiftmodule",
+    "swift-dependencies": "/Users/cam/Downloads/cutroom-mac-swift-v27/mac/.build/index-build/arm64-apple-macosx/debug/Cutroom.build/Server.swiftdeps",
+    "diagnostics": "/Users/cam/Downloads/cutroom-mac-swift-v27/mac/.build/index-build/arm64-apple-macosx/debug/Cutroom.build/Server.dia"  },
+  "/Users/cam/Downloads/cutroom-mac-swift-v27/mac/Sources/Cutroom/main.swift": {
+    "dependencies": "/Users/cam/Downloads/cutroom-mac-swift-v27/mac/.build/index-build/arm64-apple-macosx/debug/Cutroom.build/main.d",
+    "object": "/Users/cam/Downloads/cutroom-mac-swift-v27/mac/.build/index-build/arm64-apple-macosx/debug/Cutroom.build/main.swift.o",
+    "swiftmodule": "/Users/cam/Downloads/cutroom-mac-swift-v27/mac/.build/index-build/arm64-apple-macosx/debug/Cutroom.build/main~partial.swiftmodule",
+    "swift-dependencies": "/Users/cam/Downloads/cutroom-mac-swift-v27/mac/.build/index-build/arm64-apple-macosx/debug/Cutroom.build/main.swiftdeps",
+    "diagnostics": "/Users/cam/Downloads/cutroom-mac-swift-v27/mac/.build/index-build/arm64-apple-macosx/debug/Cutroom.build/main.dia"  }
+}

@@ -1,0 +1,143 @@
+'use client'
+
+import * as React from 'react'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { GalleryHorizontalEnd, UploadCloud } from 'lucide-react'
+import { AppShell } from '@/components/shell/app-shell'
+import { AccessGate } from '@/components/shell/access-gate'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { useStore } from '@/lib/store'
+import { JobsPanel } from './jobs-panel'
+import { MasterBucket } from './master-bucket'
+import { ProjectsPanel } from './projects-panel'
+import { SettingsPanel } from './settings-panel'
+import { BulkDropDialog } from './bulk-drop-dialog'
+import { isVideoFile } from '@/lib/job-utils'
+import { toast } from 'sonner'
+
+const MANAGER_TABS = ['projects', 'jobs', 'master', 'settings'] as const
+
+export function WorkspaceView({ wsId, initialTab }: { wsId: string; initialTab?: string }) {
+  const { workspaces, role } = useStore()
+  const ws = workspaces.find((w) => w.id === wsId)
+  const router = useRouter()
+  const [tab, setTab] = React.useState(initialTab ?? 'projects')
+  const [dragging, setDragging] = React.useState(false)
+  const [dropped, setDropped] = React.useState<File[] | null>(null)
+  const dragDepth = React.useRef(0)
+
+
+  return (
+    <AppShell
+      crumbs={[{ label: 'Workspaces', href: '/' }, { label: ws?.client ?? 'Workspace' }]}
+    >
+      <AccessGate ws={ws}>
+        {(access) => {
+          if (!ws) return null
+          const canContribute = access === 'contribute' || access === 'manage'
+          const allowed = access === 'manage' ? (MANAGER_TABS as readonly string[]) : access === 'contribute' ? ['projects', 'jobs', 'master'] : ['jobs']
+          const effectiveTab = allowed.includes(tab) ? tab : 'jobs'
+          return (
+            <div
+              className="relative flex min-h-full flex-col"
+              onDragEnter={(e) => {
+                if (!canContribute || !e.dataTransfer.types.includes('Files')) return
+                dragDepth.current += 1
+                setDragging(true)
+              }}
+              onDragOver={(e) => {
+                if (canContribute && e.dataTransfer.types.includes('Files')) e.preventDefault()
+              }}
+              onDragLeave={() => {
+                dragDepth.current = Math.max(0, dragDepth.current - 1)
+                if (dragDepth.current === 0) setDragging(false)
+              }}
+              onDrop={(e) => {
+                if (!canContribute) return
+                e.preventDefault()
+                dragDepth.current = 0
+                setDragging(false)
+                const files = Array.from(e.dataTransfer.files)
+                const videos = files.filter(isVideoFile)
+                if (videos.length === 0) {
+                  toast.error('Drop video files to create jobs', {
+                    description: files.length ? `${files.length} file(s) were not videos.` : undefined,
+                  })
+                  return
+                }
+                if (videos.length < files.length) {
+                  toast.message(`Skipped ${files.length - videos.length} non-video file(s)`)
+                }
+                setDropped(videos)
+              }}
+            >
+              <div className="flex flex-col gap-3 border-b bg-card px-4 pt-4 md:px-6">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="flex min-w-0 flex-col gap-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h1 className="text-xl font-semibold tracking-tight text-balance">{ws.name}</h1>
+                      {access === 'view' && <Badge variant="neutral">View only</Badge>}
+                    </div>
+                    <p className="text-sm text-muted-foreground">
+                      {ws.client}
+                      {ws.description ? ` · ${ws.description}` : ''}
+                      {' · '}
+                      <span className="font-mono">Default limit {ws.defaultRevisionLimit} revisions</span>
+                    </p>
+                  </div>
+                  <Button variant="outline" render={<Link href={`/deliverables?ws=${ws.id}`} />} nativeButton={false}>
+                    <GalleryHorizontalEnd aria-hidden="true" />
+                    View all deliverables
+                  </Button>
+                </div>
+                {canContribute ? (
+                  <Tabs
+                    value={effectiveTab}
+                    onValueChange={(v) => {
+                      setTab(String(v))
+                      router.replace(`/w?ws=${ws.id}${v === 'projects' ? '' : `&tab=${v}`}`, { scroll: false })
+                    }}
+                  >
+                    <TabsList variant="line" className="-mb-px w-full justify-start [&>[role=tab]]:flex-none">
+                      <TabsTrigger value="projects">Projects</TabsTrigger>
+                      <TabsTrigger value="jobs">Jobs</TabsTrigger>
+                      <TabsTrigger value="master" className="ml-auto">Master Bucket</TabsTrigger>
+                      {access === 'manage' && <TabsTrigger value="settings">Settings</TabsTrigger>}
+                    </TabsList>
+                    <TabsContent value="jobs" className="hidden" />
+                  </Tabs>
+                ) : (
+                  <div className="h-2" />
+                )}
+              </div>
+
+              <div className="flex-1 p-4 md:p-6">
+                {effectiveTab === 'jobs' && <JobsPanel ws={ws} access={access} />}
+                {effectiveTab === 'projects' && <ProjectsPanel ws={ws} manage={access === 'manage'} />}
+                {effectiveTab === 'master' && <MasterBucket ws={ws} />}
+                {effectiveTab === 'settings' && <SettingsPanel ws={ws} />}
+              </div>
+
+              {dragging && (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-2 z-20 flex flex-col items-center justify-center gap-2 rounded-[3px] border-2 border-dashed border-primary bg-info-subtle/90"
+                >
+                  <UploadCloud className="size-8 text-primary" />
+                  <p className="font-semibold text-primary">
+                    Drop videos to create {role === 'manager' ? 'jobs' : 'job requests'}
+                  </p>
+                </div>
+              )}
+
+              <BulkDropDialog ws={ws} files={dropped} onClose={() => setDropped(null)} />
+            </div>
+          )
+        }}
+      </AccessGate>
+    </AppShell>
+  )
+}

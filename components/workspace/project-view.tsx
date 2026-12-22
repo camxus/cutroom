@@ -1,0 +1,179 @@
+'use client'
+import * as React from 'react'
+import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
+import { keep, load } from '@/lib/persist-lite'
+import { Globe, Loader2, Lock } from 'lucide-react'
+import { toast } from 'sonner'
+import { AppShell } from '@/components/shell/app-shell'
+import { AccessGate } from '@/components/shell/access-gate'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import { Badge } from '@/components/ui/badge'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { generalId, projectSharing, useBilling, useProjects } from '@/lib/projects'
+import { downloadInvoice, invoiceNumber, money, totals } from '@/lib/invoice'
+import { StatusLozenge } from '@/components/status-lozenge'
+import { useStore } from '@/lib/store'
+import { EditableText } from '@/components/editable-text'
+import { Stamped } from '@/components/stamped'
+import { DuplicateProjectDialog } from './duplicate-project-dialog'
+import { JobEstimate, PriorityMenu, RequestActions } from '@/components/job/job-controls'
+import { projectJobs } from './projects-panel'
+import { SharingPanel } from './sharing-panel'
+import { ProjectSettings } from './project-settings'
+
+export function ProjectView({ wsId, projectId }: { wsId: string; projectId: string }) {
+  const { workspaces, jobs, updateJob } = useStore()
+  const { projects, save } = useProjects(wsId)
+  const [from] = useBilling(wsId)
+  const [update, setUpdate] = React.useState('')
+  const [busy, setBusy] = React.useState(false)
+  const [tab, setTab] = React.useState('Project')
+  const { role, viewAs } = useStore()
+  const visiting = useSearchParams().get('shared') === '1'
+  const ws = workspaces.find((w) => w.id === wsId)
+  const p = projects.find((x) => x.id === projectId)
+  const sharing = ws && p ? projectSharing(p, ws) : undefined
+  const isPublic = sharing?.visibility === 'public' && !sharing.revoked
+  React.useEffect(() => {
+    if (!visiting || !isPublic) return
+    keep('shared-projects', [...new Set([...load<string[]>('shared-projects', []), projectId])])
+    if (role === 'manager') viewAs('public')
+  }, [visiting, isPublic, projectId])
+  const list = projectJobs(jobs, wsId, projectId)
+  const pending = jobs.filter((j) => j.workspaceId === wsId && j.status === 'requested' && !j.requestDecision && (j.projectId ?? generalId(wsId)) === projectId)
+  const items = Object.fromEntries(projects.map((x) => [x.id, x.name]))
+
+  return (
+    <AppShell crumbs={[{ label: 'Workspaces', href: '/' }, { label: ws?.client ?? 'Workspace', href: `/w?ws=${wsId}` }, { label: p?.name ?? 'Project' }]}>
+      <AccessGate ws={ws} projectId={p ? projectId : undefined}>
+        {(access) => {
+          if (!ws || !p) return <p className="p-6">Project not found. <Link className="text-primary underline" href={`/w?ws=${wsId}&tab=projects`}>Back to projects</Link></p>
+          const manage = access === 'manage'
+          const sum = totals(p, list)
+          const number = invoiceNumber(ws, p, projects)
+          const invoice = async () => {
+            setBusy(true)
+            await new Promise((r) => setTimeout(r, 100))
+            try { await downloadInvoice(ws, p, list, from, number) }
+            catch { toast.error('Could not create the PDF. Try again.') }
+            finally { setBusy(false) }
+          }
+          const current = manage ? tab : 'Project'
+          const currency = p.currency ?? 'CAD'
+          // The right-hand column has one width for every row, so its separator forms a straight line.
+          const side = `flex shrink-0 items-center gap-2 self-stretch border-l bg-card py-2 pl-3 sm:sticky sm:right-0 ${manage ? 'w-96' : 'w-52'}`
+          const row = 'flex items-center gap-2'
+          const title = 'w-52 flex-1 shrink-0 truncate py-2 text-primary hover:underline'
+          const status = 'flex min-w-0 flex-1 justify-center [&>span]:flex-wrap [&>span]:justify-center'
+          const card = 'flex flex-col gap-2 rounded-[3px] border bg-card p-4'
+          const text = (label: string, key: 'notes') => (
+            <section className={card}>
+              <h2 className="font-semibold">{label}</h2>
+              <EditableText value={p[key] ?? ''} canEdit={manage} onSave={(v) => save({ ...p, [key]: v })} />
+            </section>
+          )
+          return (
+            <div className="flex min-h-full flex-col">
+              <div className={`flex flex-col gap-3 border-b bg-card px-4 pt-4 md:px-6 ${manage ? '' : 'pb-4'}`}>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="flex min-w-0 flex-col gap-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h1 className="text-xl font-semibold tracking-tight text-balance">{p.name}</h1>
+                      {isPublic
+                        ? <Badge variant="info"><Globe aria-hidden="true" />Public</Badge>
+                        : <Badge variant="neutral"><Lock aria-hidden="true" />Private</Badge>}
+                      {access === 'view' && <Badge variant="neutral">View only</Badge>}
+                    </div>
+                    {access !== 'view' && <p className="text-sm text-muted-foreground">Total {money(sum.total, currency)}, received {money(sum.received, currency)}, balance due {money(sum.due, currency)}</p>}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {manage && <DuplicateProjectDialog wsId={wsId} project={p} />}
+                    <Button variant="outline" render={<Link href={`/deliverables?ws=${wsId}&project=${p.id}`} />} nativeButton={false}>View deliverables</Button>
+                    {access !== 'view' && <Button disabled={busy || !list.length} onClick={invoice}>
+                      {busy && <Loader2 className="animate-spin" aria-hidden="true" />}{busy ? 'Generating invoice…' : 'Download invoice'}
+                    </Button>}
+                  </div>
+                </div>
+                {manage && (
+                  <Tabs value={tab} onValueChange={(v) => setTab(String(v))}>
+                    <TabsList variant="line" className="-mb-px w-full justify-start [&>[role=tab]]:flex-none">
+                      <TabsTrigger value="Project">Project</TabsTrigger>
+                      <TabsTrigger value="Sharing" className="ml-auto">Sharing</TabsTrigger>
+                      <TabsTrigger value="Project Settings">Project Settings</TabsTrigger>
+                    </TabsList>
+                  </Tabs>
+                )}
+              </div>
+
+              <div className={`flex flex-col gap-4 p-4 md:p-6 ${current === 'Project' ? 'max-w-6xl' : 'max-w-3xl'}`}>
+                {current === 'Sharing' && <SharingPanel ws={ws} project={p} onSave={save} />}
+
+                {/* Stays mounted so unsaved edits survive a tab switch. */}
+                {manage && <div hidden={current !== 'Project Settings'}><ProjectSettings key={p.id} project={p} onSave={save} /></div>}
+
+                {current === 'Project' && (
+                  <>
+                    <section className={card}>
+                      <h2 className="font-semibold">Description</h2>
+                      <EditableText value={p.description ?? ''} canEdit={access !== 'view'} onSave={(description) => save({ ...p, description })} />
+                    </section>
+                    <section className={card}>
+                      <h2 className="font-semibold">Jobs</h2>
+                      <div className="overflow-x-auto overscroll-x-contain text-sm">
+                        {/* The list is as wide as its widest row, and every row fills it. */}
+                        <ul className="w-max min-w-full divide-y">
+                          {pending.map((j) => (
+                            <li key={j.id} className={row}>
+                              <Link href={`/job?ws=${wsId}&job=${j.id}`} className={title}>{j.key} {j.title}</Link>
+                              <div className={side}>
+                                <span className={status}><StatusLozenge job={j} ws={ws} showRevision={false} /></span>
+                                <RequestActions job={j} />
+                              </div>
+                            </li>
+                          ))}
+                          {list.map((j) => (
+                            <li key={j.id} className={row}>
+                              <Link href={`/job?ws=${wsId}&job=${j.id}`} className={title}>{j.key} {j.title}</Link>
+                              <JobEstimate job={j} />
+                              <div className={side}>
+                                <span className="flex w-7 shrink-0 justify-center"><PriorityMenu job={j} iconOnly /></span>
+                                <span className={status}><StatusLozenge job={j} ws={ws} showRevision={false} /></span>
+                                {manage && (
+                                  <Select value={projectId} items={items} onValueChange={(v) => v && updateJob(j.id, { projectId: String(v) }, 'moved the job to another project')}>
+                                    <SelectTrigger className="h-8 w-40" aria-label={`Project for ${j.key}`}><SelectValue /></SelectTrigger>
+                                    <SelectContent>{projects.map((x) => <SelectItem key={x.id} value={x.id}>{x.name}</SelectItem>)}</SelectContent>
+                                  </Select>
+                                )}
+                              </div>
+                            </li>
+                          ))}
+                          {!list.length && !pending.length && <li className="text-muted-foreground">No jobs in this project yet.</li>}
+                        </ul>
+                      </div>
+                    </section>
+                    {text('Notes', 'notes')}
+                    <section className={card}>
+                      <h2 className="font-semibold">Updates</h2>
+                      {manage && (
+                        <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (!update.trim()) return; save({ ...p, updates: [{ at: new Date().toISOString(), text: update.trim() }, ...(p.updates ?? [])] }); setUpdate('') }}>
+                          <Input aria-label="New update" placeholder="Write an update" value={update} onChange={(e) => setUpdate(e.target.value)} />
+                          <Button type="submit">Post update</Button>
+                        </form>
+                      )}
+                      {p.updates?.map((u) => <p key={u.at} className="text-sm"><Stamped text={u.text} files={[]} /> <span className="text-xs text-muted-foreground">{new Date(u.at).toLocaleDateString('en-CA')}</span></p>)}
+                      {!p.updates?.length && <p className="text-sm text-muted-foreground">No updates yet.</p>}
+                    </section>
+                  </>
+                )}
+              </div>
+            </div>
+          )
+        }}
+      </AccessGate>
+    </AppShell>
+  )
+}
