@@ -38,7 +38,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             </PreviewProvider>
           </TooltipProvider>
         </Providers>
-        <Toaster position="bottom-left" />
+        <Toaster position="top-center" />
       </body>
     </html>
   )

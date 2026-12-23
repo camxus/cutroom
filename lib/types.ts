@@ -80,7 +80,10 @@ export interface Job {
   description: string
   status: JobStatus
   priority: Priority
+  /** Shown as "Delivered by". */
   dueDate: string
+  /** Created by a schedule. */
+  recurring?: boolean
   createdBy: string
   createdByRole: Role
   createdAt: string
@@ -126,14 +129,12 @@ export interface Project {
   workspaceId: string
   number: number
   name: string
-  rate: number
   downpayment: number
   downpaymentPaid: boolean
   paid: boolean
   description?: string
   notes?: string
-  delivery?: Record<string, number>
-  typePrices?: Record<string, number>
+  jobTypes?: JobType[]
   expressType?: 'percent' | 'flat'
   expressValue?: number
   currency?: string
@@ -141,6 +142,11 @@ export interface Project {
   sharing: ShareSettings
   updates?: { at: string; text: string }[]
 }
+
+export type Repeat = 'week' | '2weeks' | 'month'
+export interface Recurrence { id: string; workspaceId: string; projectId: string; title: string; every: Repeat; startDate: string }
+
+export interface JobType { id: string; name: string; price?: number; days: number }
 
 export interface Billing { name: string; address: string; email: string; payment: string }
 

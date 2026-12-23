@@ -1,4 +1,5 @@
 'use client'
+import { ContentCalendar } from '@/components/workspace/content-calendar'
 
 import * as React from 'react'
 import Link from 'next/link'
@@ -20,7 +21,7 @@ import { BulkDropDialog } from './bulk-drop-dialog'
 import { isVideoFile } from '@/lib/job-utils'
 import { toast } from 'sonner'
 
-const MANAGER_TABS = ['projects', 'jobs', 'master', 'settings'] as const
+const MANAGER_TABS = ['projects', 'jobs', 'calendar', 'master', 'settings'] as const
 
 export function WorkspaceView({ wsId, initialTab }: { wsId: string; initialTab?: string }) {
   const { workspaces } = useWorkspaces()
@@ -42,7 +43,7 @@ export function WorkspaceView({ wsId, initialTab }: { wsId: string; initialTab?:
         {(access) => {
           if (!ws) return null
           const canContribute = access === 'contribute' || access === 'manage'
-          const allowed = access === 'manage' ? (MANAGER_TABS as readonly string[]) : access === 'contribute' ? ['projects', 'jobs', 'master'] : ['jobs']
+          const allowed = access === 'manage' ? (MANAGER_TABS as readonly string[]) : access === 'contribute' ? ['projects', 'jobs', 'calendar', 'master'] : ['jobs']
           const effectiveTab = allowed.includes(tab) ? tab : 'jobs'
           return (
             <div
@@ -110,6 +111,7 @@ export function WorkspaceView({ wsId, initialTab }: { wsId: string; initialTab?:
                     <TabsList variant="line" className="-mb-px w-full justify-start [&>[role=tab]]:flex-none">
                       <TabsTrigger value="projects">Projects</TabsTrigger>
                       <TabsTrigger value="jobs">Jobs</TabsTrigger>
+                      <TabsTrigger value="calendar">Calendar</TabsTrigger>
                       <TabsTrigger value="master" className="ml-auto">Master Bucket</TabsTrigger>
                       {access === 'manage' && <TabsTrigger value="settings">Settings</TabsTrigger>}
                     </TabsList>
@@ -122,6 +124,7 @@ export function WorkspaceView({ wsId, initialTab }: { wsId: string; initialTab?:
 
               <div className="flex-1 p-4 md:p-6">
                 {effectiveTab === 'jobs' && <JobsPanel ws={ws} access={access} />}
+                {effectiveTab === 'calendar' && <ContentCalendar ws={ws} />}
                 {effectiveTab === 'projects' && <ProjectsPanel ws={ws} manage={access === 'manage'} />}
                 {effectiveTab === 'master' && <MasterBucket ws={ws} />}
                 {effectiveTab === 'settings' && <SettingsPanel ws={ws} />}

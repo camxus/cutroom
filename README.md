@@ -28,7 +28,7 @@ The result is `mac/dist/cutONE.dmg`.
 
 ## Accounts (Supabase)
 
-Put `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in `.env.local`, run `supabase/migrations/0001_init.sql` once on a fresh project, and build.
+Put `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in `.env.local`, run `supabase/migrations/0001_init.sql` once on a fresh project, then `0002_recurring_jobs.sql` `0003_job_types.sql` and `0004_verified_uploads.sql`, and build.
 
 In Supabase Auth, keep "Confirm email" and "Secure email change" on, and set the Site URL to your web app. Never add the service role key.
 
@@ -37,6 +37,10 @@ In Supabase Auth, keep "Confirm email" and "Secure email change" on, and set the
 Supabase is the only source of truth; the app cannot run without it. This device keeps the sign-in and the list of public projects you opened, nothing else.
 
 `lib/api/*Api.ts` talks to Supabase, `hooks/api/use-*.ts` wraps it with React Query, and row level security plus database functions decide who may do what. `supabase/tests.sql` checks those rules (throwaway database only).
+
+## Recurring jobs and calendar
+
+Owners can set a job to repeat weekly, every two weeks or monthly. Jobs are created up to 60 days ahead when a member opens the app. The workspace Calendar tab shows jobs by their "Delivered by" date.
 
 ## Web hosting
 

@@ -17,6 +17,8 @@ export interface FileGridProps {
   assets: Asset[]
   view?: 'grid' | 'list'
   selectable?: boolean
+  /** Select mode: a tap anywhere on a file toggles it instead of opening it. */
+  selecting?: boolean
   selected?: string[]
   onSelectedChange?: (ids: string[]) => void
   onUnlink?: (asset: Asset) => void
@@ -29,7 +31,7 @@ function SourceBadge({ asset }: { asset: Asset }) {
   return null
 }
 
-export function FileGrid({ assets, view = 'grid', selectable, selected = [], onSelectedChange, onUnlink, meta }: FileGridProps) {
+export function FileGrid({ assets, view = 'grid', selectable, selecting, selected = [], onSelectedChange, onUnlink, meta }: FileGridProps) {
   const preview = usePreview()
   const ids = assets.map((a) => a.id)
   const activeId = preview.state ? preview.state.ids[preview.state.index] : undefined
@@ -46,7 +48,7 @@ export function FileGrid({ assets, view = 'grid', selectable, selected = [], onS
   // Shift selects a range and Cmd or Ctrl toggles one. Once anything is selected, a plain click toggles too.
   const open = (e: React.MouseEvent, id: string) => {
     if (selectable && e.shiftKey) return range(id)
-    if (selectable && (e.metaKey || e.ctrlKey || selected.length > 0)) {
+    if (selectable && (selecting || e.metaKey || e.ctrlKey || selected.length > 0)) {
       anchor.current = id
       return toggle(id, !selected.includes(id))
     }
@@ -154,8 +156,8 @@ export function FileGrid({ assets, view = 'grid', selectable, selected = [], onS
               type="button"
               onClick={(e) => open(e, a.id)}
               className="flex flex-col text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
-              aria-label={selectable && selected.length > 0 ? `Select ${a.name}` : `Preview ${a.name}`}
-              aria-pressed={selectable && selected.length > 0 ? isSelected : undefined}
+              aria-label={selecting || (selectable && selected.length > 0) ? `Select ${a.name}` : `Preview ${a.name}`}
+              aria-pressed={selecting || (selectable && selected.length > 0) ? isSelected : undefined}
             >
               <FileThumb asset={a} />
               <span className="flex min-w-0 flex-col gap-1 p-2">
@@ -163,7 +165,7 @@ export function FileGrid({ assets, view = 'grid', selectable, selected = [], onS
                   <FileIcon asset={a} className="size-3.5 shrink-0" />
                   <span className="truncate text-[13px] font-medium">{a.name}</span>
                 </span>
-                <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs whitespace-nowrap text-muted-foreground">
                   <SourceBadge asset={a} />
                   {meta?.(a)}
                   <span className="font-mono">{a.kind === 'link' ? a.linkProvider : formatBytes(a.sizeBytes)}</span>
@@ -171,13 +173,14 @@ export function FileGrid({ assets, view = 'grid', selectable, selected = [], onS
               </span>
             </button>
             {selectable && (
-              <span {...boxProps(a.id)} className="absolute top-2 left-2 flex rounded-[3px] bg-card p-0.5">
-                <Checkbox
+              <label {...boxProps(a.id)} className="absolute top-0 left-0 flex size-11 items-center justify-center">
+                <span className="flex rounded-[3px] bg-card p-0.5"><Checkbox
+                  className="max-md:size-5"
                   checked={isSelected}
                   onCheckedChange={(v) => toggle(a.id, !!v)}
                   aria-label={`Select ${a.name}`}
-                />
-              </span>
+                /></span>
+              </label>
             )}
             {onUnlink && (
               <Button

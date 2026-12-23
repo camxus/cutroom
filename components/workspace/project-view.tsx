@@ -15,7 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { generalId, useProjectActions, useProjects } from '@/hooks/api/use-projects'
 import { useBilling } from '@/hooks/api/use-workspaces'
 import type { Project } from '@/lib/types'
-import { downloadInvoice, invoiceNumber, money, totals } from '@/lib/invoice'
+import { byType, done, downloadInvoice, invoiceNumber, money, totals } from '@/lib/invoice'
 import { StatusLozenge } from '@/components/status-lozenge'
 import { useWorkspaces } from '@/hooks/api/use-workspaces'
 import { useJobActions, useJobs } from '@/hooks/api/use-jobs'
@@ -105,7 +105,7 @@ export function ProjectView({ wsId, projectId }: { wsId: string; projectId: stri
                     {manage && <CreateJobsDialog ws={ws} open={creating} onOpenChange={setCreating} />}
                     <Button variant="outline" render={<Link href={`/deliverables?ws=${wsId}&project=${p.id}`} />} nativeButton={false}>View deliverables</Button>
                     {manage && <Button onClick={() => setCreating(true)}><Plus aria-hidden="true" />Create job</Button>}
-                    {access !== 'view' && <Button disabled={busy || !list.length} onClick={invoice}>
+                    {access !== 'view' && <Button disabled={busy || !done(list).length} onClick={invoice}>
                       {busy && <Loader2 className="animate-spin" aria-hidden="true" />}{busy ? 'Generating invoice…' : 'Download invoice'}
                     </Button>}
                   </div>
@@ -132,6 +132,23 @@ export function ProjectView({ wsId, projectId }: { wsId: string; projectId: stri
                     <section className={card}>
                       <h2 className="font-semibold">Description</h2>
                       <EditableText value={p.description ?? ''} canEdit={manage} onSave={(description) => save({ ...p, description })} />
+                    </section>
+                    <section className={card}>
+                      <h2 className="font-semibold">Completed work by job type</h2>
+                      {done(list).length === 0 ? <p className="text-sm text-muted-foreground">Nothing approved yet. Jobs are charged once approved.</p> : (
+                        <table className="w-full max-w-xl text-left text-sm">
+                          <thead><tr className="border-b text-xs text-muted-foreground"><th scope="col" className="py-1">Job type</th><th scope="col">Jobs done</th><th scope="col" className="text-right">Amount</th></tr></thead>
+                          <tbody>
+                            {byType(p, list).map((r) => (
+                              <tr key={r.name} className="border-b last:border-0">
+                                <td className="py-1.5">{r.name}{r.unpriced && <span className="ml-2 text-xs text-destructive">No price set</span>}</td>
+                                <td>{r.count}</td>
+                                <td className="text-right">{money(r.amount, currency)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      )}
                     </section>
                     <section className={card}>
                       <h2 className="font-semibold">Jobs</h2>

@@ -5,9 +5,9 @@ import { toProject } from './map'
 /** Only the columns named in `p`. Sharing changes have their own calls below. */
 function columns(p: Partial<Project>) {
   const map: Partial<Record<keyof Project, string>> = {
-    number: 'number', name: 'name', description: 'description', notes: 'notes', rate: 'rate', downpayment: 'downpayment',
+    number: 'number', name: 'name', description: 'description', notes: 'notes', downpayment: 'downpayment',
     downpaymentPaid: 'downpayment_paid', paid: 'paid', currency: 'currency', expressType: 'express_type', expressValue: 'express_value',
-    delivery: 'delivery', typePrices: 'type_prices', updates: 'updates',
+    jobTypes: 'job_types', updates: 'updates',
   }
   return Object.fromEntries(Object.entries(map).filter(([k]) => k in p).map(([k, col]) => [col, p[k as keyof Project] ?? null]))
 }

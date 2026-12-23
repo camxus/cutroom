@@ -22,7 +22,7 @@ export function ProjectsPanel({ ws, manage }: { ws: Workspace; manage: boolean }
   return (
     <div className="flex max-w-3xl flex-col gap-4">
       {manage && (
-        <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (name.trim()) { create(ws.id, { name: name.trim(), number: Math.max(0, ...projects.map((p) => p.number)) + 1, rate: 500 }); setName('') } }}>
+        <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (name.trim()) { create(ws.id, { name: name.trim(), number: Math.max(0, ...projects.map((p) => p.number)) + 1 }); setName('') } }}>
           <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="New project name" aria-label="New project name" />
           <Button type="submit">Add project</Button>
         </form>

@@ -1,4 +1,5 @@
 import { jsPDF } from 'jspdf'
+import { typeOf, typesOf } from './estimates'
 import { isExpress, jobPrice } from './express'
 import { saveFile } from './native'
 
@@ -7,10 +8,25 @@ import type { Job, Workspace, Billing, Project } from './types'
 export const CURRENCIES: Record<string, string> = { CAD: 'CAD', USD: 'USD', EUR: 'EUR', GBP: 'GBP', AUD: 'AUD', NZD: 'NZD', CHF: 'CHF', JPY: 'JPY' }
 export const money = (n: number, currency = 'CAD') => n.toLocaleString('en-CA', { style: 'currency', currency })
 
+/** Only finished work is charged: jobs the client has approved. */
+export const done = (jobs: Job[]) => jobs.filter((j) => j.status === 'approved')
+
 export function totals(p: Project, jobs: Job[]) {
-  const total = jobs.reduce((sum, j) => sum + jobPrice(p, j), 0)
-  const received = p.paid ? total : p.downpaymentPaid ? Math.min(p.downpayment, total) : 0
-  return { total, received, due: total - received }
+  const total = done(jobs).reduce((sum, j) => sum + jobPrice(p, j), 0)
+  const received = p.paid ? total : p.downpaymentPaid ? p.downpayment : 0
+  return { total, received, due: Math.max(0, total - received) }
+}
+
+/** Finished jobs grouped by type. `unpriced` types would be charged 0. */
+export function byType(p: Project, jobs: Job[]) {
+  const rows = new Map<string, { name: string; count: number; amount: number; unpriced: boolean }>()
+  for (const j of done(jobs)) {
+    const type = typeOf(j, typesOf(p))
+    const id = type?.id ?? 'removed'
+    const row = rows.get(id) ?? { name: type?.name ?? 'Removed type', count: 0, amount: 0, unpriced: type?.price === undefined }
+    rows.set(id, { ...row, count: row.count + 1, amount: row.amount + jobPrice(p, j) })
+  }
+  return [...rows.values()]
 }
 
 /** Workspace key plus project shorthand, e.g. NWC-SLC. */
@@ -27,6 +43,7 @@ export function invoiceNumber(ws: Workspace, p: Project, all: Project[]) {
 export function downloadInvoice(ws: Workspace, p: Project, jobs: Job[], from: Billing, number: string) {
   const d = new jsPDF({ unit: 'pt', format: 'letter' })
   const t = totals(p, jobs)
+  const lineItems = done(jobs)
   const cash = (n: number) => money(n, p.currency)
   const ink = '#172b4d', soft = '#626f86', blue = '#0c66e4'
   const text = (s: string | string[], x: number, y: number, size = 10, color = ink, bold = false, right = false) =>
@@ -44,14 +61,18 @@ export function downloadInvoice(ws: Workspace, p: Project, jobs: Job[], from: Bi
   const head = () => { fill('#e9f2ff', y, 24); text('Job', 58, y + 16, 9, blue, true); text('Amount', 554, y + 16, 9, blue, true, true); y += 24 }
   const room = (h: number) => { if (y + h > 740) { d.addPage(); y = 48; head() } }
   head()
-  for (const j of jobs) {
-    const lines: string[] = d.setFontSize(10).splitTextToSize(`${j.key}  ${j.title}${isExpress(j, p.delivery) ? '  (Express)' : ''}`, 380)
+  for (const j of lineItems) {
+    const lines: string[] = d.setFontSize(10).splitTextToSize(`${j.key}  ${j.title}${isExpress(j, p.jobTypes) ? '  (Express)' : ''}`, 380)
     const h = lines.length * 13 + 12
     room(h)
     text(lines, 58, y + 17)
     text(cash(jobPrice(p, j)), 554, y + 17, 10, ink, false, true)
     y += h
     d.setDrawColor('#dcdfe4').line(48, y, 564, y)
+  }
+  for (const r of byType(p, jobs)) {
+    room(18)
+    y += 18; text(`${r.name} × ${r.count}`, 58, y, 9, soft); text(cash(r.amount), 554, y, 9, soft, false, true)
   }
   room(140)
   for (const [label, v] of [

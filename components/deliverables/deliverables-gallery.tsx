@@ -26,6 +26,8 @@ export function DeliverablesGallery({ wsId, projectId }: { wsId: string; project
   const { assets } = useAssets()
   const { deleteAssets } = useAssetActions()
   const [confirming, setConfirming] = React.useState(false)
+  const [selecting, setSelecting] = React.useState(false)
+  const stopSelecting = () => { setSelecting(false); setSelected([]) }
   const ws = workspaces.find((w) => w.id === wsId)
   const [jobFilter, setJobFilter] = React.useState('all')
   const [statusFilter, setStatusFilter] = React.useState('all')
@@ -84,7 +86,10 @@ export function DeliverablesGallery({ wsId, projectId }: { wsId: string; project
                     </SelectContent>
                   </Select>
                 ))}
-                <div className="ml-auto flex items-center gap-2">
+                <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+                  <Button variant={selecting ? 'default' : 'outline'} aria-pressed={selecting} disabled={!selecting && list.length === 0} onClick={() => (selecting ? stopSelecting() : setSelecting(true))}>
+                    {selecting ? 'Done' : 'Select'}
+                  </Button>
                   <ViewToggle view={view} onChange={setView} />
                   <Button variant="outline" disabled={list.length === 0} onClick={() => downloadMany(list)}>
                     <Download aria-hidden="true" />
@@ -93,47 +98,24 @@ export function DeliverablesGallery({ wsId, projectId }: { wsId: string; project
                 </div>
               </div>
 
-              {list.length > 0 && (
-                <div className="flex flex-wrap items-center gap-3 rounded-[3px] border bg-card px-3 py-2">
-                  <label className="flex items-center gap-2 text-sm">
-                    <Checkbox
-                      checked={allOn}
-                      indeterminate={!allOn && chosen.length > 0}
-                      onCheckedChange={(v) => setSelected(v ? list.map((a) => a.id) : [])}
-                    />
-                    {chosen.length ? `${chosen.length} selected` : 'Select all'}
-                  </label>
-                  {chosen.length > 0 && (
-                    <div className="ml-auto flex items-center gap-2">
-                      {access === 'manage' && (
-                        <Button size="sm" variant="destructive" onClick={() => setConfirming(true)}>
-                          <Trash2 aria-hidden="true" />
-                          Delete selected
-                        </Button>
-                      )}
-                      <Button size="sm" onClick={() => downloadMany(chosen)}>
-                        <Download aria-hidden="true" />
-                        Download selected
-                      </Button>
-                    </div>
-                  )}
-                </div>
-              )}
-
               <AlertDialog open={confirming} onOpenChange={setConfirming}>
                 <AlertDialogContent>
                   <AlertDialogHeader>
                     <AlertDialogTitle>Delete {chosen.length} {chosen.length === 1 ? 'deliverable' : 'deliverables'}?</AlertDialogTitle>
-                    <AlertDialogDescription>Clients will no longer see {chosen.length === 1 ? 'this file' : 'these files'}, including in revision history. You can undo with Cmd+Z until you quit or switch views.</AlertDialogDescription>
+                    <AlertDialogDescription>Clients will no longer see {chosen.length === 1 ? 'this file' : 'these files'}, including in revision history. This cannot be undone.</AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
                     <AlertDialogCancel>Cancel</AlertDialogCancel>
                     <AlertDialogAction
                       variant="destructive"
                       onClick={() => {
-                        deleteAssets(chosen.map((a) => a.id))
-                        toast.success(`Deleted ${chosen.length} ${chosen.length === 1 ? 'file' : 'files'}`)
-                        setSelected([])
+                        const count = chosen.length
+                        // Files stay selected if the delete fails, so it can be retried.
+                        deleteAssets(chosen.map((a) => a.id)).then((ok) => {
+                          if (ok === undefined) return
+                          toast.success(`Deleted ${count} ${count === 1 ? 'file' : 'files'}`)
+                          stopSelecting()
+                        })
                         setConfirming(false)
                       }}
                     >
@@ -156,6 +138,7 @@ export function DeliverablesGallery({ wsId, projectId }: { wsId: string; project
                   assets={list}
                   view={view}
                   selectable
+                  selecting={selecting}
                   selected={selected}
                   onSelectedChange={setSelected}
                   meta={(a) => {
@@ -164,13 +147,43 @@ export function DeliverablesGallery({ wsId, projectId }: { wsId: string; project
                       <>
                         <span className="font-mono">Rev {a.revision}</span>
                         <span>·</span>
-                        <Link href={`/job?ws=${ws.id}&job=${j.id}`} className="truncate text-primary hover:underline" onClick={(e) => e.stopPropagation()}>
-                          {j.key}
-                        </Link>
+                        {/* While selecting, a tap here must not leave the page. */}
+                        {selecting || chosen.length ? <span className="truncate">{j.key}</span> : (
+                          <Link href={`/job?ws=${ws.id}&job=${j.id}`} className="truncate text-primary hover:underline" onClick={(e) => e.stopPropagation()}>
+                            {j.key}
+                          </Link>
+                        )}
                       </>
                     ) : null
                   }}
                 />
+              )}
+
+              {list.length > 0 && (selecting || chosen.length > 0) && (
+                <div className="sticky bottom-0 z-20 -mx-4 flex flex-wrap items-center gap-2 border-t bg-card px-4 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))] shadow-lg md:-mx-6 md:px-6">
+                  <label className="flex min-h-11 items-center gap-2 text-sm">
+                    <Checkbox
+                      className="max-md:size-5"
+                      checked={allOn}
+                      indeterminate={!allOn && chosen.length > 0}
+                      onCheckedChange={(v) => setSelected(v ? list.map((a) => a.id) : [])}
+                    />
+                    {chosen.length ? `${chosen.length} selected` : 'Select all'}
+                  </label>
+                  <div className="ml-auto flex items-center gap-2">
+                    <Button variant="ghost" className="max-md:h-11" onClick={stopSelecting}>Cancel</Button>
+                    <Button variant="outline" className="max-md:size-11" aria-label="Download selected" disabled={!chosen.length} onClick={() => downloadMany(chosen)}>
+                      <Download aria-hidden="true" />
+                      <span className="max-md:sr-only">Download</span>
+                    </Button>
+                    {access === 'manage' && (
+                      <Button variant="destructive" className="max-md:h-11" disabled={!chosen.length} onClick={() => setConfirming(true)}>
+                        <Trash2 aria-hidden="true" />
+                        Delete
+                      </Button>
+                    )}
+                  </div>
+                </div>
               )}
             </div>
           )

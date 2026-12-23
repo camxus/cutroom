@@ -1,4 +1,5 @@
 'use client'
+import { useCreateRecurrence } from '@/hooks/api/use-recurrences'
 import { AppDialog } from '@/components/app-dialog'
 import { useDialog } from '@/hooks/use-dialog'
 
@@ -13,7 +14,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { AssetChecklist } from '@/components/files/asset-picker'
 import { generalId, useProjects } from '@/hooks/api/use-projects'
 import { Choice } from '@/components/job/job-controls'
-import { JOB_TYPES } from '@/lib/estimates'
+import { typesOf } from '@/lib/estimates'
+import { cells } from '@/lib/paste'
 import { useAssetActions, useAssets } from '@/hooks/api/use-assets'
 import { useJobActions } from '@/hooks/api/use-jobs'
 import { useAccess, useRole } from '@/hooks/api/use-access'
@@ -22,17 +24,21 @@ import { PRIORITY_LABEL, uid } from '@/lib/job-utils'
 import type { Priority, Workspace } from '@/lib/types'
 import { toast } from 'sonner'
 
+const REPEATS = { none: 'Does not repeat', week: 'Weekly', '2weeks': 'Every 2 weeks', month: 'Monthly' }
+
 interface Row extends JobDraft {
+  repeat: keyof typeof REPEATS
   rowId: string
   files: File[]
 }
 
-const blankRow = (): Row => ({ rowId: uid('row'), title: '', description: '', dueDate: '', priority: 'medium', type: 'short', assetIds: [], files: [] })
+const blankRow = (): Row => ({ rowId: uid('row'), title: '', description: '', dueDate: '', priority: 'medium', type: 'short', assetIds: [], files: [], repeat: 'none' })
 
 export function CreateJobsDialog({ ws, open, onOpenChange }: { ws: Workspace; open: boolean; onOpenChange: (o: boolean) => void }) {
   const { assets } = useAssets()
   const { createJobs } = useJobActions()
   const { addAssets } = useAssetActions()
+  const createRecurrence = useCreateRecurrence()
   const { accessFor, accessForProject } = useAccess()
   const dialog = useDialog()
   const { projects } = useProjects(ws.id)
@@ -41,6 +47,36 @@ export function CreateJobsDialog({ ws, open, onOpenChange }: { ws: Workspace; op
   const options = projects.filter((p) => ['manage', 'contribute'].includes(accessForProject(ws, p.id)))
   const projectId = options.some((p) => p.id === picked) ? picked : (options[0]?.id ?? picked)
   const [rows, setRows] = React.useState<Row[]>([blankRow()])
+  const types = typesOf(projects.find((p) => p.id === projectId))
+  const typeNames = Object.fromEntries(types.map((t) => [t.id, t.name]))
+  const typeId = (r: Row) => (r.type && typeNames[r.type] ? r.type : types[0].id)
+
+  /** Spreadsheet cells pasted into a title: title, description, job type, delivered by. One job per row. */
+  function paste(e: React.ClipboardEvent, at: number) {
+    const grid = cells(e.clipboardData.getData('text'))
+    if (!grid) return
+    e.preventDefault()
+    if (/^title$/i.test(grid[0][0] ?? '')) grid.shift()
+    let skipped = 0
+    setRows((current) => {
+      skipped = 0
+      const next = [...current]
+      grid.slice(0, 200 - at).forEach(([title = '', description = '', type = '', date = ''], n) => {
+        const row = { ...(next[at + n] ?? blankRow()) }
+        row.title = title.slice(0, 300)
+        if (description) row.description = description
+        const match = types.find((t) => t.name.toLowerCase() === type.toLowerCase())
+        if (match) row.type = match.id
+        // A date without a time is read as local, not UTC.
+        const d = new Date(/^\d{4}-\d{2}-\d{2}$/.test(date) ? `${date}T12:00:00` : date)
+        if (date && !Number.isNaN(d.getTime())) row.dueDate = d.toLocaleDateString('en-CA')
+        if ((type && !match) || (date && Number.isNaN(d.getTime()))) skipped += 1
+        next[at + n] = row
+      })
+      return next
+    })
+    setTimeout(() => skipped && toast.message(`${skipped} row${skipped === 1 ? ' has' : 's have'} a job type or date that was not recognised. Please check.`))
+  }
   const [touched, setTouched] = React.useState(false)
   const master = assets.filter((a) => a.workspaceId === ws.id && a.scope === 'master')
   const role = accessFor(ws) === 'manage' ? 'manager' : 'client'
@@ -57,22 +93,37 @@ export function CreateJobsDialog({ ws, open, onOpenChange }: { ws: Workspace; op
   const update = (rowId: string, patch: Partial<Row>) =>
     setRows((r) => r.map((x) => (x.rowId === rowId ? { ...x, ...patch } : x)))
 
-  const invalid = rows.filter((r) => !r.title.trim())
+  // A repeating job needs its first delivery date, today or later.
+  const today = new Date().toLocaleDateString('en-CA')
+  const badDate = (r: Row) => role === 'manager' && r.repeat !== 'none' && (!r.dueDate || r.dueDate < today)
+  const invalid = rows.filter((r) => !r.title.trim() || badDate(r))
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     setTouched(true)
     if (invalid.length) {
-      requestAnimationFrame(() => document.getElementById(`title-${invalid[0].rowId}`)?.focus())
+      requestAnimationFrame(() => document.getElementById(`${invalid[0].title.trim() ? 'date' : 'title'}-${invalid[0].rowId}`)?.focus())
       return
     }
     onOpenChange(false)
-    const created = await createJobs(ws.id, rows.map((r) => ({ title: r.title, description: r.description, dueDate: r.dueDate, priority: r.priority, type: r.type, assetIds: r.assetIds, projectId })))
-    if (!created) return
-    toast.success(`Created ${created.length} ${noun}${created.length === 1 ? '' : 's'}`, {
-      description: created.map((j) => j.key).join(', '),
+    const draft = (r: Row): JobDraft => ({ title: r.title, description: r.description, dueDate: r.dueDate, priority: r.priority, type: typeId(r), assetIds: r.assetIds, projectId })
+    const once = rows.filter((r) => role !== 'manager' || r.repeat === 'none')
+    const made: { key: string; id: string; files: File[] }[] = []
+    if (once.length) {
+      const created = await createJobs(ws.id, once.map(draft))
+      created?.forEach((job, i) => made.push({ ...job, files: once[i].files }))
+    }
+    for (const r of rows) {
+      if (role !== 'manager' || r.repeat === 'none') continue
+      const first = await createRecurrence(ws.id, projectId, draft(r), r.repeat)
+      if (first) made.push({ ...first, files: r.files })
+    }
+    if (!made.length) return
+    toast.success(`Created ${made.length} ${noun}${made.length === 1 ? '' : 's'}`, {
+      description: made.map((j) => j.key).join(', '),
     })
-    const files = created.flatMap((job, i) => rows[i].files.map((file) => ({ file, workspaceId: ws.id, scope: 'job' as const, jobId: job.id })))
+    // New uploads go on the first job; files linked from the Master Bucket repeat with every job.
+    const files = made.flatMap((job) => job.files.map((file) => ({ file, workspaceId: ws.id, scope: 'job' as const, jobId: job.id })))
     if (files.length) await addAssets(files)
   }
 
@@ -82,7 +133,7 @@ export function CreateJobsDialog({ ws, open, onOpenChange }: { ws: Workspace; op
           <DialogHeader>
             <DialogTitle>{role === 'manager' ? 'Create jobs' : 'Request jobs'}</DialogTitle>
             <DialogDescription>
-              Add as many rows as you need. Each row becomes one {noun} in {ws.client}.
+              Each row becomes one {noun} in {ws.client}. Paste spreadsheet cells (title, description, job type, delivered by) into a title to fill rows.
             </DialogDescription>
           </DialogHeader>
 
@@ -95,14 +146,15 @@ export function CreateJobsDialog({ ws, open, onOpenChange }: { ws: Workspace; op
           </div>
 
           <div className="min-h-0 flex-1 overflow-auto rounded-[3px] border">
-            <table className="w-full min-w-[1020px] border-collapse text-sm">
+            <table className="w-full min-w-[1180px] border-collapse text-sm">
               <thead className="sticky top-0 z-10 bg-secondary">
                 <tr className="text-left text-xs font-semibold text-muted-foreground">
                   <th scope="col" className="w-8 px-2 py-2 text-center">#</th>
                   <th scope="col" className="px-2 py-2">Title <span className="text-destructive">*</span></th>
                   <th scope="col" className="px-2 py-2">Description</th>
                   <th scope="col" className="w-44 px-2 py-2">Job type</th>
-                  <th scope="col" className="w-40 px-2 py-2">Due date</th>
+                  <th scope="col" className="w-40 px-2 py-2">Delivered by</th>
+                  {role === 'manager' && <th scope="col" className="w-40 px-2 py-2">Repeats</th>}
                   <th scope="col" className="w-32 px-2 py-2">Priority</th>
                   <th scope="col" className="w-32 px-2 py-2">Assets</th>
                   <th scope="col" className="w-20 px-2 py-2"><span className="sr-only">Row actions</span></th>
@@ -120,6 +172,7 @@ export function CreateJobsDialog({ ws, open, onOpenChange }: { ws: Workspace; op
                           ref={i === 0 ? firstInvalid : undefined}
                           value={row.title}
                           onChange={(e) => update(row.rowId, { title: e.target.value })}
+                          onPaste={(e) => paste(e, i)}
                           placeholder="e.g. 15s Instagram cutdown"
                           aria-label={`Title, row ${i + 1}`}
                           aria-invalid={err}
@@ -133,16 +186,27 @@ export function CreateJobsDialog({ ws, open, onOpenChange }: { ws: Workspace; op
                           </Button>
                       </td>
                       <td className="px-2 py-1.5">
-                        <Choice label={`Job type, row ${i + 1}`} value={row.type ?? 'other'} items={JOB_TYPES} className="w-full" onChange={(v) => update(row.rowId, { type: v })} />
+                        <Choice label={`Job type, row ${i + 1}`} value={typeId(row)} items={typeNames} className="w-full" onChange={(v) => update(row.rowId, { type: v })} />
                       </td>
                       <td className="px-2 py-1.5">
                         <Input
+                          id={`date-${row.rowId}`}
                           type="date"
                           value={row.dueDate}
                           onChange={(e) => update(row.rowId, { dueDate: e.target.value })}
-                          aria-label={`Due date, row ${i + 1}`}
+                          aria-label={`Delivered by, row ${i + 1}`}
+                          aria-invalid={touched && badDate(row)}
                         />
+                        {touched && badDate(row) && <p className="mt-1 text-xs text-destructive">Pick today or later to repeat</p>}
                       </td>
+                      {role === 'manager' && (
+                        <td className="px-2 py-1.5">
+                          <Select value={row.repeat} onValueChange={(v) => v && update(row.rowId, { repeat: v as Row['repeat'] })} items={REPEATS}>
+                            <SelectTrigger className="h-8 w-full" aria-label={`Repeats, row ${i + 1}`}><SelectValue /></SelectTrigger>
+                            <SelectContent>{Object.entries(REPEATS).map(([v, label]) => <SelectItem key={v} value={v}>{label}</SelectItem>)}</SelectContent>
+                          </Select>
+                        </td>
+                      )}
                       <td className="px-2 py-1.5">
                         <Select
                           value={row.priority}

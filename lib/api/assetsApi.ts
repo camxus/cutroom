@@ -1,5 +1,6 @@
 import type { Asset, AssetScope } from '@/lib/types'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { SUPABASE_KEY, SUPABASE_URL } from '@/lib/env'
 import { detectLinkProvider, kindFromFile } from '@/lib/job-utils'
 import { queryClient } from '@/lib/query-client'
 import { enqueue } from '@/lib/upload-queue'
@@ -38,15 +39,51 @@ export async function sign(client: SupabaseClient, rows: Row[]) {
   return out
 }
 
-/** Shows progress in the upload sidebar, which can also retry a failure. */
+/** XMLHttpRequest rather than the Supabase client, which cannot report progress. */
+async function send(path: string, file: File, onProgress: (percent: number) => void) {
+  const token = (await supabase().auth.getSession()).data.session?.access_token
+  if (!token) throw new Error('Sign in again to upload.')
+  const body = new FormData()
+  body.append('cacheControl', '3600')
+  body.append('', file)
+  await new Promise<void>((done, fail) => {
+    const xhr = new XMLHttpRequest()
+    // A connection that stops moving is reported instead of hanging at 0%.
+    let stalled: ReturnType<typeof setTimeout>
+    const watch = () => { clearTimeout(stalled); stalled = setTimeout(() => xhr.abort(), 90_000) }
+    const end = (error?: string) => { clearTimeout(stalled); if (error) fail(new Error(error)); else done() }
+    xhr.open('POST', `${SUPABASE_URL}/storage/v1/object/files/${path.split('/').map(encodeURIComponent).join('/')}`)
+    xhr.setRequestHeader('apikey', SUPABASE_KEY)
+    xhr.setRequestHeader('authorization', `Bearer ${token}`)
+    if (xhr.upload) xhr.upload.onprogress = (e) => { watch(); if (e.lengthComputable) onProgress(Math.min(99, Math.floor((e.loaded / e.total) * 100))) }
+    // "Duplicate" means an earlier try arrived; confirm_upload then checks its size.
+    xhr.onload = () => end(xhr.status < 300 || /duplicate/i.test(xhr.responseText) ? undefined : message(xhr.responseText, xhr.status))
+    xhr.onerror = () => end('The connection was lost.')
+    xhr.onabort = () => end('The upload stalled.')
+    watch()
+    xhr.send(body)
+  })
+}
+
+function message(response: string, status: number) {
+  try { return (JSON.parse(response) as { message?: string }).message ?? `Upload failed (${status}).` } catch { return `Upload failed (${status}).` }
+}
+
+/** Done only when the database has checked that Storage holds the whole file. */
 function upload(id: string, path: string, file: File) {
   return new Promise<void>((done, fail) => {
     enqueue({
       id,
       name: file.name,
-      run: async () => {
-        const { error } = await supabase().storage.from('files').upload(path, file, { contentType: file.type || undefined })
-        if (error) { fail(new Error(`${file.name}: ${error.message}`)); throw error }
+      discard: () => { void supabase().rpc('discard_upload', { p_asset: id }).then(() => {}) },
+      run: async (onProgress) => {
+        try {
+          await send(path, file, onProgress)
+          unwrap(await supabase().rpc('confirm_upload', { p_asset: id }))
+        } catch (error) {
+          fail(new Error(`${file.name}: ${(error as Error).message}`))
+          throw error
+        }
         done()
         void queryClient.invalidateQueries({ queryKey: ['db'] })
       },
@@ -56,7 +93,7 @@ function upload(id: string, path: string, file: File) {
 
 export const assetsApi = {
   list: async (): Promise<Asset[]> => {
-    const rows = await all((a, b) => supabase().from('assets').select('*').order('uploaded_at', { ascending: false }).order('id').range(a, b))
+    const rows = await all((a, b) => supabase().from('assets').select('*').eq('ready', true).order('uploaded_at', { ascending: false }).order('id').range(a, b))
     const signed = await sign(supabase(), rows)
     return rows.map((r) => toAsset(r, signed))
   },
@@ -75,10 +112,10 @@ export const assetsApi = {
     })
     if (!made.length) return []
     unwrap(await supabase().from('assets').insert(made.map((m) => m.row)))
-    const byJob = new Map<string, string[]>()
-    for (const { row } of made) if (row.job_id) byJob.set(row.job_id, [...(byJob.get(row.job_id) ?? []), row.id])
-    for (const [job, ids] of byJob) await assetsApi.link(job, ids)
-    void queryClient.invalidateQueries({ queryKey: ['db'] }) // list the files while they upload
+    // Links are usable at once. Files are attached to their job by confirm_upload.
+    const links = new Map<string, string[]>()
+    for (const { file, row } of made) if (!file && row.job_id) links.set(row.job_id, [...(links.get(row.job_id) ?? []), row.id])
+    for (const [job, ids] of links) await assetsApi.link(job, ids)
     await Promise.all(made.map((m) => (m.file ? upload(m.row.id, m.row.path!, m.file) : undefined)))
     return made.map((m) => m.row.id)
   },

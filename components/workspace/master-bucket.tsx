@@ -63,12 +63,11 @@ export function MasterBucket({ ws }: { ws: Workspace }) {
             className="sr-only"
             tabIndex={-1}
             aria-hidden="true"
-            onChange={(e) => {
+            onChange={async (e) => {
               const files = Array.from(e.target.files ?? [])
               if (!files.length) return
-              addAssets(files.map((file) => ({ file, workspaceId: ws.id, scope: 'master' as const, category: uploadCategory })))
-              toast.success(`Added ${files.length} file${files.length === 1 ? '' : 's'} to ${uploadCategory}`)
               e.target.value = ''
+              if (await addAssets(files.map((file) => ({ file, workspaceId: ws.id, scope: 'master' as const, category: uploadCategory })))) toast.success(`Added ${files.length} file${files.length === 1 ? '' : 's'} to ${uploadCategory}`)
             }}
           />
         </div>
@@ -89,7 +88,7 @@ export function MasterBucket({ ws }: { ws: Workspace }) {
           meta={(a) => (
             <>
               {a.category && <span>{a.category}</span>}
-              <span>· in {usage(a.id)} job{usage(a.id) === 1 ? '' : 's'}</span>
+              <span>in {usage(a.id)} job{usage(a.id) === 1 ? '' : 's'}</span>
             </>
           )}
         />
@@ -98,9 +97,8 @@ export function MasterBucket({ ws }: { ws: Workspace }) {
       <AddLinkDialog
         open={linkOpen}
         onOpenChange={setLinkOpen}
-        onAdd={(links) => {
-          addAssets(links.map((link) => ({ link, workspaceId: ws.id, scope: 'master' as const, category: uploadCategory })))
-          toast.success(`Added ${links.length} link${links.length === 1 ? '' : 's'}`)
+        onAdd={async (links) => {
+          if (await addAssets(links.map((link) => ({ link, workspaceId: ws.id, scope: 'master' as const, category: uploadCategory })))) toast.success(`Added ${links.length} link${links.length === 1 ? '' : 's'}`)
         }}
       />
     </div>

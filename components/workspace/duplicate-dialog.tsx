@@ -29,7 +29,7 @@ export function DuplicateDialog({
         <DialogHeader>
           <DialogTitle>Duplicate {n === 1 ? sources[0]?.key : `${n} jobs`}</DialogTitle>
           <DialogDescription>
-            Copies keep title, description, due date and priority. Status resets to To Do and the revision count to 0.
+            Copies keep title, description, delivered-by date and priority. Status resets to To Do and the revision count to 0.
           </DialogDescription>
         </DialogHeader>
         {n > 1 && (

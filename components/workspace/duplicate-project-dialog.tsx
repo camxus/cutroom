@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input'
 import { useProjectActions, useProjects } from '@/hooks/api/use-projects'
 import type { Project } from '@/lib/types'
 
-const PARTS = { description: 'Description', notes: 'Notes', pricing: 'Currency, rate and downpayment amount', delivery: 'Default delivery times' }
+const PARTS = { description: 'Description', notes: 'Notes', pricing: 'Currency and downpayment amount', types: 'Job types, prices and delivery times' }
 type Part = keyof typeof PARTS
 
 export function DuplicateProjectDialog({ wsId, project }: { wsId: string; project: Project }) {
@@ -30,9 +30,8 @@ export function DuplicateProjectDialog({ wsId, project }: { wsId: string; projec
     const made = createProject(wsId, {
       name: name.trim(), number: Math.max(...projects.map((p) => p.number)) + 1,
       description: has('description') ? project.description : '', notes: has('notes') ? project.notes : '',
-      rate: has('pricing') ? project.rate : 500, downpayment: has('pricing') ? project.downpayment : 0,
-      currency: has('pricing') ? project.currency : undefined, typePrices: has('pricing') ? project.typePrices : {}, 
-      delivery: has('delivery') ? project.delivery : undefined, downpaymentPaid: false, paid: false, updates: [],
+      downpayment: has('pricing') ? project.downpayment : 0,
+      currency: has('pricing') ? project.currency : undefined, jobTypes: has('types') ? project.jobTypes : undefined, downpaymentPaid: false, paid: false, updates: [],
     })
     setOpen(false)
     const id = await made

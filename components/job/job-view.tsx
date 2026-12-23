@@ -1,4 +1,5 @@
 'use client'
+import { Input } from '@/components/ui/input'
 
 import { EditableText } from '@/components/editable-text'
 import { EditableTitle } from '@/components/editable-title'
@@ -122,8 +123,10 @@ export function JobView({ wsId, jobId }: { wsId: string; jobId: string }) {
                   <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-[3px] border bg-card p-4 text-sm">
                     <dt className="text-muted-foreground">Revision</dt>
                     <dd className="font-mono">{job.revision}</dd>
-                    <dt className="text-muted-foreground">Due</dt>
-                    <dd className="flex items-center gap-1.5"><Calendar className="size-3.5 text-muted-foreground" aria-hidden="true" />{job.dueDate ? formatDate(job.dueDate) : 'Not set'}</dd>
+                    <dt className="text-muted-foreground">Delivered by</dt>
+                    <dd className="flex items-center gap-1.5"><Calendar className="size-3.5 text-muted-foreground" aria-hidden="true" />{isManager ? (
+                      <Input type="date" aria-label="Delivered by" className="h-8 w-40" key={job.dueDate} defaultValue={job.dueDate.slice(0, 10)} onBlur={(e) => { if (e.target.value !== job.dueDate.slice(0, 10)) updateJob(job.id, { dueDate: e.target.value }, 'changed the delivery date') }} />
+                    ) : job.dueDate ? formatDate(job.dueDate) : 'Not set'}</dd>
                     <dt className="text-muted-foreground">Assignee</dt>
                     <dd className="flex items-center gap-1.5"><User className="size-3.5 text-muted-foreground" aria-hidden="true" />{job.assignee ?? 'Unassigned'}</dd>
                     <dt className="text-muted-foreground">Created by</dt>

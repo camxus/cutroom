@@ -8,7 +8,11 @@ export interface JobDraft { title: string; description: string; dueDate: string;
 const rpc = async <T = null>(fn: string, args: Record<string, unknown>) => unwrap(await supabase().rpc(fn, args)) as T
 
 export const jobsApi = {
-  list: async () => (await all((a, b) => supabase().from('jobs').select('*, revisions(*), extra_requests(*), job_log(*)').order('created_at', { ascending: false }).order('id').range(a, b))).map(toJob),
+  list: async () => {
+    // Creates any recurring jobs that have come into range since the last visit.
+    unwrap(await supabase().rpc('run_recurrences'))
+    return (await all((a, b) => supabase().from('jobs').select('*, revisions(*), extra_requests(*), job_log(*)').order('created_at', { ascending: false }).order('id').range(a, b))).map(toJob)
+  },
   create: async (workspaceId: string, drafts: JobDraft[]) => {
     const rows = drafts.map((d) => ({ id: newId('job'), title: d.title, description: d.description, dueDate: d.dueDate, priority: d.priority, type: d.type, assetIds: d.assetIds, projectId: d.projectId }))
     const made = await rpc<{ id: string; key: string }[]>('create_jobs', { p_ws: workspaceId, p_jobs: rows })

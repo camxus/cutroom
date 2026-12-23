@@ -36,7 +36,7 @@ export function PublicJobPage({ slug, jobId }: { slug: string; jobId: string }) 
           <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             <Badge variant="neutral">{job.priority}</Badge>
             {job.assignee && <span>Assigned {job.assignee}</span>}
-            {job.dueDate && <span>Due {job.dueDate}</span>}
+            {job.dueDate && <span>Delivered by {job.dueDate}</span>}
             {job.revision > 0 && <span>Rev {job.revision}</span>}
           </div>
         </div>

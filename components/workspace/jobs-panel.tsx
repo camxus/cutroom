@@ -1,4 +1,5 @@
 'use client'
+import { RecurringList } from '@/components/workspace/recurring-list'
 
 import * as React from 'react'
 import Link from 'next/link'
@@ -163,7 +164,7 @@ function JobsBoard({ ws, jobs, canMove }: { ws: Workspace; jobs: Job[]; canMove:
                       <span className="flex items-center justify-between text-xs text-muted-foreground">
                         <span className="font-mono">{j.key}</span>
                         <span className="flex items-center gap-2">
-                          {j.dueDate && <span>Due {formatDate(j.dueDate)}</span>}
+                          {j.dueDate && <span>Delivered by {formatDate(j.dueDate)}</span>}
                           <PriorityMenu job={j} iconOnly />
                         </span>
                       </span>
@@ -205,6 +206,7 @@ export function JobsPanel({ ws, access }: { ws: Workspace; access: Access }) {
   return (
     <div className="flex flex-col gap-4">
       <PendingRequests ws={ws} jobs={pending} />
+      {isManager && <RecurringList wsId={ws.id} />}
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative">
@@ -318,7 +320,7 @@ export function JobsPanel({ ws, access }: { ws: Workspace; access: Access }) {
                 <TableHead>Title</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead className="hidden md:table-cell">Priority</TableHead>
-                <TableHead className="hidden lg:table-cell">Due</TableHead>
+                <TableHead className="hidden lg:table-cell">Delivered by</TableHead>
                 <TableHead className="hidden lg:table-cell">Assets</TableHead>
                 {isManager && <TableHead className="w-12"><span className="sr-only">Actions</span></TableHead>}
               </TableRow>

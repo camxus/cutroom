@@ -21,7 +21,7 @@ export function useJobs(workspaceId?: string) {
       (q.data ?? none)
         .filter((j) => workspaceId === undefined || j.workspaceId === workspaceId)
         // A job due sooner than its normal delivery time shows as high priority.
-        .map((j) => ((j.priority === 'low' || j.priority === 'medium') && isExpress(j, projects.find((p) => p.id === j.projectId)?.delivery) ? { ...j, priority: 'high' as const } : j)),
+        .map((j) => ((j.priority === 'low' || j.priority === 'medium') && isExpress(j, projects.find((p) => p.id === j.projectId)?.jobTypes) ? { ...j, priority: 'high' as const } : j)),
     [q.data, projects, workspaceId]
   )
   return { jobs, loading: !!session && q.isPending }

@@ -5,14 +5,15 @@ import { Choice } from '@/components/job/job-controls'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
-import { DEFAULT_DAYS, JOB_TYPES, dayLabels } from '@/lib/estimates'
+import { JobTypesTable } from '@/components/workspace/job-types-table'
+import { typesOf } from '@/lib/estimates'
 import { CURRENCIES } from '@/lib/invoice'
 import type { Project } from '@/lib/types'
 
 const pick = (p: Project) => ({
-  currency: p.currency ?? 'CAD', rate: p.rate, downpayment: p.downpayment, expressType: p.expressType ?? ('percent' as const),
+  currency: p.currency ?? 'CAD', downpayment: p.downpayment, expressType: p.expressType ?? ('percent' as const),
   expressValue: p.expressValue ?? 0, downpaymentPaid: p.downpaymentPaid, paid: p.paid,
-  delivery: p.delivery ?? {}, typePrices: p.typePrices ?? {},
+  jobTypes: typesOf(p),
 })
 
 /** Every project setting is a draft until the one Save button is pressed. */
@@ -30,11 +31,9 @@ export function ProjectSettings({ project, onSave }: { project: Project; onSave:
           <Choice label="Currency" value={v.currency} items={CURRENCIES} className="w-36" onChange={(currency) => set({ currency })} />
           <span className="text-xs text-muted-foreground">Used for totals and invoices. Changing it does not convert amounts.</span>
         </div>
-        {(['rate', 'downpayment'] as const).map((k) => (
-          <label key={k} className="flex flex-col gap-1">{k === 'rate' ? 'Rate per job' : 'Downpayment'} ({v.currency})
-            <Input type="number" min={0} className="w-36" value={v[k]} onChange={(e) => set({ [k]: number(e.target.value) })} />
-          </label>
-        ))}
+        <label className="flex flex-col gap-1">Downpayment ({v.currency})
+          <Input type="number" min={0} className="w-36" value={v.downpayment} onChange={(e) => set({ downpayment: number(e.target.value) })} />
+        </label>
         <div className="flex flex-col gap-1">Express surcharge per job
           <span className="flex gap-1">
             <Input type="number" min={0} className="w-28" aria-label="Express surcharge per job" value={v.expressValue} onChange={(e) => set({ expressValue: number(e.target.value) })} />
@@ -46,28 +45,11 @@ export function ProjectSettings({ project, onSave }: { project: Project; onSave:
       </div>
       <section className={card}>
         <h2 className="font-semibold">Job types</h2>
-        <p className="text-sm text-muted-foreground">Leave a price blank to use the rate per job.</p>
-        <table className="w-full text-left text-sm">
-          <thead><tr className="border-b text-xs text-muted-foreground"><th scope="col" className="py-2">Job type</th><th scope="col">Price ({v.currency})</th><th scope="col">Delivery time</th></tr></thead>
-          <tbody>
-            {Object.entries(JOB_TYPES).map(([type, label]) => (
-              <tr key={type} className="border-b last:border-0">
-                <td className="py-1.5">{label}</td>
-                <td className="py-1.5 pr-2">
-                  <Input keepBlank type="number" min={0} className="w-28" aria-label={`Price for ${label}`} value={v.typePrices[type] ?? ''} onChange={(e) => {
-                    const next = { ...v.typePrices }
-                    if (e.target.value === '') delete next[type]; else next[type] = number(e.target.value)
-                    set({ typePrices: next })
-                  }} />
-                </td>
-                <td className="py-1.5"><Choice label={`Delivery time for ${label}`} value={String(v.delivery[type] ?? DEFAULT_DAYS[type])} items={dayLabels} className="w-28" onChange={(d) => set({ delivery: { ...v.delivery, [type]: Number(d) } })} /></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <p className="text-sm text-muted-foreground">Finished jobs are charged the price of their type. Paste cells from a spreadsheet into any field to fill the table.</p>
+        <JobTypesTable types={v.jobTypes} currency={v.currency} onChange={(jobTypes) => set({ jobTypes })} />
       </section>
       <div className="sticky bottom-0 flex items-center gap-2 border-t bg-background py-3">
-        <Button type="submit" disabled={!dirty}>Save changes</Button>
+        <Button type="submit" disabled={!dirty || v.jobTypes.some((t) => !t.name.trim())}>Save changes</Button>
         <Button type="button" variant="outline" disabled={!dirty} onClick={() => setEdits({})}>Reset</Button>
         {dirty && <span role="status" className="text-xs text-muted-foreground">Unsaved changes</span>}
       </div>

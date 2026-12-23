@@ -4,11 +4,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 
-const ROLES = [
-  // ['video_editor', 'Video editor'],
-  ['manager', 'Manager'],
-  ['client', 'Client']
-] as const
+const ROLES = [['video_editor', 'Video editor'], ['manager', 'Manager'], ['client', 'Client']] as const
 
 /** All video editors are managers. */
 export const withManager = (roles: string[]) => (roles.includes('video_editor') && !roles.includes('manager') ? [...roles, 'manager'] : roles)

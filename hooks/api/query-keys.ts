@@ -7,6 +7,7 @@ export const keys = {
   assets: ['db', 'assets'] as const,
   billing: (workspaceId: string) => ['db', 'billing', workspaceId] as const,
   comments: (thread: string) => ['db', 'comments', thread] as const,
+  recurrences: ['db', 'recurrences'] as const,
   activity: ['db', 'activity'] as const,
   public: (slug: string) => ['public', slug] as const,
 }

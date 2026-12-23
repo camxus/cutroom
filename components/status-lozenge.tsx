@@ -13,7 +13,7 @@ export function StatusLozenge({ job, ws, showRevision = true }: { job: Job; ws: 
   return (
     <span className="inline-flex items-center gap-1.5">
       <Badge variant={STATUS_VARIANT[job.status]}>{STATUS_LABEL[job.status]}</Badge>
-      {isExpress(job, projects.find((p) => p.id === job.projectId)?.delivery) && <Badge variant="destructive">Express</Badge>}
+      {isExpress(job, projects.find((p) => p.id === job.projectId)?.jobTypes) && <Badge variant="destructive">Express</Badge>}
       {job.requestDecision === 'accepted' && job.status === 'todo' && <Badge variant="success">Request approved</Badge>}
       {showRevision && (
         <span className="font-mono text-xs whitespace-nowrap text-muted-foreground">

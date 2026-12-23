@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { PriorityLabel } from '@/components/status-lozenge'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { DAY_OPTIONS, JOB_TYPES, dayLabels, estimate } from '@/lib/estimates'
+import { DAY_OPTIONS, dayLabels, estimate, typesOf } from '@/lib/estimates'
 import { PRIORITY_LABEL } from '@/lib/job-utils'
 import { generalId, useProjects } from '@/hooks/api/use-projects'
 import { useWorkspaces } from '@/hooks/api/use-workspaces'
@@ -54,13 +54,15 @@ export function JobEstimate({ job }: { job: Job }) {
   const { projects } = useProjects(job.workspaceId)
   const manage = useJobAccess(job) === 'manage'
   const project = projects.find((p) => p.id === (job.projectId ?? generalId(job.workspaceId)))
-  const e = estimate(job, project?.delivery)
+  const e = estimate(job, project?.jobTypes)
   const type = job.type ?? 'other'
-  if (!manage) return <span className="text-xs text-muted-foreground">{JOB_TYPES[type]} · est. {e.label}</span>
+  const names = Object.fromEntries(typesOf(project).map((t) => [t.id, t.name]))
+  if (!names[type]) names[type] = 'Removed type'
+  if (!manage) return <span className="text-xs text-muted-foreground">{names[type]} · est. {e.label}</span>
   const days = DAY_OPTIONS.includes(e.days) ? dayLabels : { ...dayLabels, [e.days]: `${e.days} days` }
   return (
     <span className="inline-flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-      <Choice label={`Job type for ${job.key}`} value={type} items={JOB_TYPES} className="w-40" onChange={(v) => updateJob(job.id, { type: v, estimateDays: undefined }, 'changed the job type')} />
+      <Choice label={`Job type for ${job.key}`} value={type} items={names} className="w-40" onChange={(v) => updateJob(job.id, { type: v, estimateDays: undefined }, 'changed the job type')} />
       <Choice label={`Estimate for ${job.key}`} value={String(e.days)} items={days} className="w-24" onChange={(v) => updateJob(job.id, { estimateDays: Number(v) }, 'changed the estimate')} />
       est. {e.label}
     </span>
