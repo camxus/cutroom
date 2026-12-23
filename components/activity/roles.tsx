@@ -25,13 +25,20 @@ export function RoleChecks({ value, onChange }: { value: string[]; onChange: (ro
   )
 }
 
-export function RoleSelect({ label, onDone }: { label: string; onDone: (roles: string[]) => void }) {
+export function RoleSelect({ label, onDone }: { label: string; onDone: (roles: string[]) => void | Promise<void> }) {
+  const [pending, setPending] = React.useState(false)
   const [picked, setRoles] = React.useState<string[]>([])
   const roles = withManager(picked)
   return (
-    <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); onDone(roles) }}>
+    <form className="flex flex-col gap-3" onSubmit={async (e) => {
+      e.preventDefault()
+      // One request per tap: each sign-up attempt can send an email.
+      if (pending) return
+      setPending(true)
+      try { await onDone(roles) } finally { setPending(false) }
+    }}>
       <RoleChecks value={picked} onChange={setRoles} />
-      <Button type="submit" className="self-start" disabled={!roles.length}>{label}</Button>
+      <Button type="submit" className="self-start" disabled={pending || !roles.length}>{pending ? 'Please wait…' : label}</Button>
     </form>
   )
 }

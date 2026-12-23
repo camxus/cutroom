@@ -4,4 +4,8 @@
 3. Copy .env.example to .env.local and fill in the URL and anon key.
 4. In Authentication > URL Configuration, set your site URL.
 
+## Email
+The app needs no email provider. Under Authentication > Sign In / Providers > Email, turn "Confirm email" off.
+Project invites are matched by email address, and without confirmation nobody proves they own one: whoever signs up first with an invited address gets that invite.
+
 `tests.sql` checks the authorization rules. It inserts test users, so run it only on a throwaway Postgres.
