@@ -1,47 +1,28 @@
 'use client'
 import * as React from 'react'
-import { useStore } from '@/lib/store'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { Stamped, stampClass, tc } from '@/components/stamped'
-import { load, save, dataKey } from '@/lib/persist'
-import { USE_MOCKS } from '@/lib/env'
-import type { Asset } from '@/lib/types'
+import { useComments } from '@/hooks/api/use-comments'
+import { useSession } from '@/hooks/api/use-auth'
+import { useAccess } from '@/hooks/api/use-access'
+import { useWorkspaces } from '@/hooks/api/use-workspaces'
+import type { Asset, Comment } from '@/lib/types'
 
-type C = { id: string; job: string; rev: number; t: number | null; by: string; text: string; resolved?: boolean; internal?: boolean; parent?: string }
-
-// In-memory store shared by every preview, so comments survive navigation.
-let all: C[] = load(dataKey('comments'), [])
-const seeded = new Set<string>()
-const subs = new Set<() => void>()
-const sub = (f: () => void) => (subs.add(f), () => void subs.delete(f))
-const set = (next: C[]) => { all = next; save(dataKey('comments'), next); subs.forEach((f) => f()) }
-function seed(job: string, rev: number) {
-  if (!USE_MOCKS || seeded.has(job) || all.some((c) => c.job === job)) return
-  seeded.add(job)
-  const old = Math.max(1, rev - 1), now = Math.max(2, rev)
-  set([...all,
-    { id: job + 1, job, rev: old, t: 3, by: 'Client', text: 'Can the logo come in a beat earlier?' },
-    { id: job + 2, job, rev: old, t: 8, by: 'Client', text: 'Music feels loud here.', resolved: true },
-    { id: job + 3, job, rev: now, t: 5, by: 'Manager', text: 'Check the colour match on this cut.', internal: true },
-    { id: job + 4, job, rev: now, t: 11, by: 'Client', text: 'Love this shot. Hold it a little longer?' },
-    { id: job + 5, job, rev: now, t: 11, by: 'Manager', text: 'Will do.', parent: job + 4 },
-  ])
-}
+type C = Comment
 
 const FILTERS: Record<string, string> = { all: 'All', open: 'Open', resolved: 'Resolved' }
 
-export const useAllComments = () => React.useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f) }, () => all, () => all)
-
 export function WithComments({ asset, start, focus, media, onError, children }: { asset: Asset; start?: number; focus?: string; media?: React.ReactNode; onError: () => void; children: React.ReactNode }) {
-  const { role, clientEmail } = useStore()
+  const { session } = useSession()
+  const { workspaces } = useWorkspaces()
+  const { accessFor } = useAccess()
   const playable = asset.kind === 'video' || asset.kind === 'audio'
   const job = playable ? (asset.jobId ?? asset.id) : asset.id
   const topRev = Math.max(1, asset.revision ?? 1)
   const [rev, setRev] = React.useState(topRev)
-  const list = React.useSyncExternalStore(sub, () => all, () => all)
-  React.useEffect(() => { if (asset.kind === 'video') seed(job, topRev) }, [asset.kind, job, topRev])
+  const { comments: list, add, setResolved } = useComments(job)
   React.useEffect(() => { if (start !== undefined && video.current) video.current.currentTime = start }, [start])
 
   const video = React.useRef<HTMLVideoElement>(null)
@@ -54,10 +35,10 @@ export function WithComments({ asset, start, focus, media, onError, children }: 
   const [dur, setDur] = React.useState(asset.durationSec ?? 0)
   const [sel, setSel] = React.useState<string>()
 
-  const manager = role === 'manager'
-  const canSee = manager || (role === 'client' && !!clientEmail)
-  const me = manager ? 'Manager' : clientEmail ?? ''
-  const visible = list.filter((c) => c.job === job && (manager || !c.internal))
+  const ws = workspaces.find((w) => w.id === asset.workspaceId)
+  const manager = !!ws && accessFor(ws) === 'manage'
+  const canSee = !!session
+  const visible = list.filter((c) => c.thread === job && (manager || !c.internal))
   const roots = visible.filter((c) => !c.parent).sort((a, b) => (a.t ?? -1) - (b.t ?? -1))
   const match = (c: C) => filter === 'all' || (filter === 'resolved') === !!c.resolved
   const here = roots.filter((c) => c.rev === rev && match(c))
@@ -82,15 +63,17 @@ export function WithComments({ asset, start, focus, media, onError, children }: 
     return () => document.removeEventListener('pointerdown', cancel, true)
   }, [reply])
   React.useEffect(() => {
-    const c = all.find((x) => x.id === focus)
+    const c = list.find((x) => x.id === focus)
     if (!c) return
     setRev(c.rev); setFilter('all'); setSel(c.parent ?? c.id)
-  }, [focus])
+  }, [focus, list.length])
   const post = () => {
     if (!text.trim()) return
     const p = roots.find((c) => c.id === reply)
-    set([...all, { id: crypto.randomUUID(), job, rev: p?.rev ?? rev, t: p ? p.t : at, by: me, text: text.trim(), parent: p?.id, internal: p?.internal || (manager && internal) }])
+    const draft = text
     setText(''); setAt(null); setReply(undefined)
+    // The text comes back if it could not be saved.
+    add({ thread: job, rev: p?.rev ?? rev, t: p ? p.t : at, text: draft.trim(), parent: p?.id, internal: p?.internal || (manager && internal) }).then((ok) => ok === undefined && setText(draft))
   }
 
   React.useEffect(() => {
@@ -113,7 +96,7 @@ export function WithComments({ asset, start, focus, media, onError, children }: 
       {visible.filter((r) => r.parent === c.id).map((r) => <p key={r.id} className="ml-3 border-l-2 pl-2"><b>{r.by}</b> <Stamped text={r.text} onSeek={playable ? seek : undefined} files={[]} /></p>)}
       <div className="flex gap-1">
         <Button size="sm" variant="ghost" onClick={() => { setReply(c.id); box.current?.focus() }}>Reply</Button>
-        {(manager || c.by === me) && <Button size="sm" variant="ghost" onClick={() => set(all.map((x) => (x.id === c.id ? { ...x, resolved: !x.resolved } : x)))}>{c.resolved ? 'Reopen' : 'Resolve'}</Button>}
+        {(manager || c.author === session?.id) && <Button size="sm" variant="ghost" onClick={() => setResolved(c.id, !c.resolved)}>{c.resolved ? 'Reopen' : 'Resolve'}</Button>}
       </div>
     </li>
   )

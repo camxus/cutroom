@@ -12,7 +12,8 @@ const supabaseKey =
 
 /** @type {import('next').NextConfig} */
 export default {
-  output: 'export',
+  // The Mac app bundles static files (mac/build.sh sets this). The web build runs on a server so /p/<slug> works.
+  output: process.env.CUTONE_STATIC === '1' ? 'export' : undefined,
   typescript: { ignoreBuildErrors: true },
   images: { unoptimized: true },
   env: {

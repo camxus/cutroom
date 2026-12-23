@@ -1,4 +1,5 @@
 'use client'
+import { kindFromFile } from '@/lib/job-utils'
 import { AppDialog } from '@/components/app-dialog'
 
 import * as React from 'react'
@@ -10,8 +11,8 @@ import { EmptyState } from '@/components/shell/access-gate'
 import { FileGrid, ViewToggle } from '@/components/files/file-grid'
 import { AddLinkDialog } from '@/components/files/add-link-dialog'
 import { AssetChecklist } from '@/components/files/asset-picker'
-import { useStore, type Access } from '@/lib/store'
-import { fileToAsset, linkToAsset } from '@/lib/uploads'
+import { useAssetActions, useAssets } from '@/hooks/api/use-assets'
+import type { Access } from '@/lib/types'
 import { downloadMany } from '@/lib/download'
 import type { AssetKind, Job, Workspace } from '@/lib/types'
 import { DeliverableUploadDialog } from './deliverable-upload-dialog'
@@ -28,7 +29,8 @@ const TABS: { value: Tab; label: string }[] = [
 ]
 
 export function JobBucket({ job, ws, access }: { job: Job; ws: Workspace; access: Access }) {
-  const { assets, addAssets, linkAssets, unlinkAsset, actorName } = useStore()
+  const { assets } = useAssets()
+  const { addAssets, linkAssets, unlinkAsset } = useAssetActions()
   const [tab, setTab] = React.useState<Tab>(job.revision > 0 ? 'deliverables' : 'video')
   const [view, setView] = React.useState<'grid' | 'list'>('grid')
   const [linkOpen, setLinkOpen] = React.useState(false)
@@ -45,14 +47,11 @@ export function JobBucket({ job, ws, access }: { job: Job; ws: Workspace; access
   const count = (t: Tab) => (t === 'deliverables' ? deliverables.length : sources.filter((a) => a.kind === t).length)
   const list = tab === 'deliverables' ? deliverables : sources.filter((a) => a.kind === tab)
 
-  function attachFiles(files: File[]) {
+  async function attachFiles(files: File[]) {
     if (!files.length) return
-    const created = files.map((f) => fileToAsset(f, { workspaceId: ws.id, scope: 'job', jobId: job.id, uploadedBy: actorName }))
-    addAssets(created)
-    linkAssets(job.id, created.map((a) => a.id))
-    toast.success(`Uploaded ${files.length} file${files.length === 1 ? '' : 's'}`)
-    const kinds = new Set(created.map((c) => c.kind))
+    const kinds = new Set(files.map(kindFromFile))
     if (kinds.size === 1) setTab([...kinds][0])
+    if (await addAssets(files.map((file) => ({ file, workspaceId: ws.id, scope: 'job', jobId: job.id })))) toast.success(`Uploaded ${files.length} file${files.length === 1 ? '' : 's'}`)
   }
 
   return (
@@ -146,19 +145,16 @@ export function JobBucket({ job, ws, access }: { job: Job; ws: Workspace; access
         <FileGrid
           assets={list}
           view={view}
-          onUnlink={canEdit && tab !== 'deliverables' ? (a) => { unlinkAsset(job.id, a.id); toast.message(`Removed ${a.name}`) } : undefined}
+          onUnlink={canEdit && tab !== 'deliverables' ? (a) => { unlinkAsset(job.id, a.id).then((ok) => ok !== undefined && toast.message(`Removed ${a.name}`)) } : undefined}
         />
       )}
 
       <AddLinkDialog
         open={linkOpen}
         onOpenChange={setLinkOpen}
-        onAdd={(links) => {
-          const created = links.map((l) => linkToAsset(l.url, l.name, { workspaceId: ws.id, scope: 'job', jobId: job.id, uploadedBy: actorName }))
-          addAssets(created)
-          linkAssets(job.id, created.map((a) => a.id))
+        onAdd={async (links) => {
           setTab('link')
-          toast.success(`Added ${links.length} link${links.length === 1 ? '' : 's'}`)
+          if (await addAssets(links.map((link) => ({ link, workspaceId: ws.id, scope: 'job', jobId: job.id })))) toast.success(`Added ${links.length} link${links.length === 1 ? '' : 's'}`)
         }}
       />
 

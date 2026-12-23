@@ -3,13 +3,13 @@
 import { Badge } from '@/components/ui/badge'
 import { FileIcon } from '@/components/files/file-visuals'
 import { usePreview } from '@/components/preview/preview-context'
-import { useStore } from '@/lib/store'
+import { useAssets } from '@/hooks/api/use-assets'
 import { formatDateTime } from '@/lib/job-utils'
 import { Stamped } from '@/components/stamped'
 import type { Job } from '@/lib/types'
 
 export function RevisionHistory({ job }: { job: Job }) {
-  const { assets } = useStore()
+  const { assets } = useAssets()
   const preview = usePreview()
   const revisions = [...job.revisions].reverse()
 

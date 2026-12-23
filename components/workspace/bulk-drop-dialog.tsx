@@ -1,4 +1,5 @@
 'use client'
+import { useAccess } from '@/hooks/api/use-access'
 import { AppDialog } from '@/components/app-dialog'
 
 import * as React from 'react'
@@ -9,9 +10,9 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Progress } from '@/components/ui/progress'
-import { useStore } from '@/lib/store'
+import { useJobActions } from '@/hooks/api/use-jobs'
+import { useAssetActions } from '@/hooks/api/use-assets'
 import { formatBytes, titleFromFilename } from '@/lib/job-utils'
-import { fileToAsset } from '@/lib/uploads'
 import type { Workspace } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { toast } from 'sonner'
@@ -19,7 +20,9 @@ import { toast } from 'sonner'
 type Mode = 'per_file' | 'single'
 
 export function BulkDropDialog({ ws, files, onClose }: { ws: Workspace; files: File[] | null; onClose: () => void }) {
-  const { role, actorName, createJobs, addAssets, linkAssets } = useStore()
+  const { accessFor } = useAccess()
+  const { createJobs } = useJobActions()
+  const { addAssets } = useAssetActions()
   const router = useRouter()
   const [mode, setMode] = React.useState<Mode>('per_file')
   const [titles, setTitles] = React.useState<string[]>([])
@@ -35,6 +38,7 @@ export function BulkDropDialog({ ws, files, onClose }: { ws: Workspace; files: F
   }, [files])
 
   const count = files?.length ?? 0
+  const role = accessFor(ws) === 'manage' ? 'manager' : 'client'
   const noun = role === 'manager' ? 'job' : 'job request'
   const uploading = progress !== null
   const done = progress?.every((p) => p >= 100) ?? false
@@ -56,25 +60,19 @@ export function BulkDropDialog({ ws, files, onClose }: { ws: Workspace; files: F
     }, 180)
   }
 
-  function finish() {
+  async function finish() {
     if (!files) return
     const drafts =
       mode === 'per_file'
         ? files.map((_, i) => ({ title: titles[i] || 'Untitled job', description: '', dueDate: '', priority: 'medium' as const, assetIds: [] }))
         : [{ title: singleTitle || 'Untitled job', description: `${files.length} source videos`, dueDate: '', priority: 'medium' as const, assetIds: [] }]
-    const created = createJobs(ws.id, drafts)
-    const all = created.flatMap((job, i) => {
-      const group = mode === 'per_file' ? [files[i]] : files
-      const list = group.map((f) => fileToAsset(f, { workspaceId: ws.id, scope: 'job', jobId: job.id, uploadedBy: actorName }))
-      return list.map((a) => ({ jobId: job.id, asset: a }))
-    })
-    addAssets(all.map((x) => x.asset))
-    created.forEach((job) => linkAssets(job.id, all.filter((x) => x.jobId === job.id).map((x) => x.asset.id)))
+    const created = await createJobs(ws.id, drafts)
+    if (!created) return onClose()
     toast.success(`Created ${created.length} ${noun}${created.length === 1 ? '' : 's'}`)
-    setTimeout(() => {
-      onClose()
-      if (created.length === 1) router.push(`/job?ws=${ws.id}&job=${created[0].id}`)
-    }, 500)
+    // Uploading carries on in the upload sidebar.
+    void addAssets(created.flatMap((job, i) => (mode === 'per_file' ? [files[i]] : files).map((file) => ({ file, workspaceId: ws.id, scope: 'job' as const, jobId: job.id }))))
+    onClose()
+    if (created.length === 1) router.push(`/job?ws=${ws.id}&job=${created[0].id}`)
   }
 
   const createCount = mode === 'per_file' ? count : 1

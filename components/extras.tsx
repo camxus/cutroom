@@ -1,11 +1,9 @@
 'use client'
+import { useSharedGroups } from '@/components/public/shared-workspaces'
 import * as React from 'react'
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { Button } from '@/components/ui/button'
-import { keep, load } from '@/lib/persist-lite'
-import { projectSharing, projectsOf, useAllProjects } from '@/lib/projects'
-import { useStore } from '@/lib/store'
 
 export function PageLoader({ children }: { children: React.ReactNode }) {
   const path = usePathname()
@@ -34,24 +32,17 @@ export function PageLoader({ children }: { children: React.ReactNode }) {
 }
 
 export function SharedProjects({ onNavigate }: { onNavigate?: () => void }) {
-  const projects = useAllProjects()
-  const { workspaces } = useStore()
-  const [ids, setIds] = React.useState<string[]>([])
-  React.useEffect(() => setIds(load('shared-projects', [])), [projects])
-  const live = workspaces.flatMap((w) => projectsOf(projects, w.id).filter((p) => {
-    const s = projectSharing(p, w)
-    return ids.includes(p.id) && s.visibility === 'public' && !s.revoked
-  }))
-  if (!live.length) return null
+  const { groups } = useSharedGroups()
+  if (!groups.length) return null
   return (
     <div className="px-2 py-2 text-sm">
-      <p className="text-xs font-semibold text-muted-foreground">Shared projects</p>
-      {workspaces.filter((w) => live.some((p) => p.workspaceId === w.id)).map((w) => (
-        <div key={w.id} className="pt-1"><p className="font-medium">{w.client}</p>
-          {live.filter((p) => p.workspaceId === w.id).map((p) => <Link key={p.id} onClick={onNavigate} href={`/project?ws=${w.id}&id=${p.id}&shared=1`} className="block truncate pl-3 text-primary hover:underline">{p.name}</Link>)}
+      <p className="text-xs font-semibold text-muted-foreground">Shared with you</p>
+      {groups.map(({ ws, projects }) => (
+        <div key={ws.id} className="pt-1">
+          <Link href={`/w?ws=${ws.id}`} onClick={onNavigate} className="block truncate font-medium hover:underline">{ws.client}</Link>
+          {projects.map((p) => <Link key={p.slug} onClick={onNavigate} href={`/p/${p.slug}`} className="block truncate pl-3 text-primary hover:underline">{p.project.name}</Link>)}
         </div>
       ))}
     </div>
   )
 }
-

@@ -11,11 +11,13 @@ import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { AssetChecklist } from '@/components/files/asset-picker'
-import { fileToAsset } from '@/lib/uploads'
-import { generalId, useProjects } from '@/lib/projects'
+import { generalId, useProjects } from '@/hooks/api/use-projects'
 import { Choice } from '@/components/job/job-controls'
 import { JOB_TYPES } from '@/lib/estimates'
-import { useStore, type JobDraft } from '@/lib/store'
+import { useAssetActions, useAssets } from '@/hooks/api/use-assets'
+import { useJobActions } from '@/hooks/api/use-jobs'
+import { useAccess, useRole } from '@/hooks/api/use-access'
+import type { JobDraft } from '@/hooks/api/use-jobs'
 import { PRIORITY_LABEL, uid } from '@/lib/job-utils'
 import type { Priority, Workspace } from '@/lib/types'
 import { toast } from 'sonner'
@@ -28,7 +30,10 @@ interface Row extends JobDraft {
 const blankRow = (): Row => ({ rowId: uid('row'), title: '', description: '', dueDate: '', priority: 'medium', type: 'short', assetIds: [], files: [] })
 
 export function CreateJobsDialog({ ws, open, onOpenChange }: { ws: Workspace; open: boolean; onOpenChange: (o: boolean) => void }) {
-  const { role, assets, createJobs, addAssets, actorName, updateJob, accessForProject } = useStore()
+  const { assets } = useAssets()
+  const { createJobs } = useJobActions()
+  const { addAssets } = useAssetActions()
+  const { accessFor, accessForProject } = useAccess()
   const dialog = useDialog()
   const { projects } = useProjects(ws.id)
   const [picked, setProjectId] = React.useState(generalId(ws.id))
@@ -38,6 +43,7 @@ export function CreateJobsDialog({ ws, open, onOpenChange }: { ws: Workspace; op
   const [rows, setRows] = React.useState<Row[]>([blankRow()])
   const [touched, setTouched] = React.useState(false)
   const master = assets.filter((a) => a.workspaceId === ws.id && a.scope === 'master')
+  const role = accessFor(ws) === 'manage' ? 'manager' : 'client'
   const noun = role === 'manager' ? 'job' : 'job request'
   const firstInvalid = React.useRef<HTMLInputElement>(null)
 
@@ -53,20 +59,21 @@ export function CreateJobsDialog({ ws, open, onOpenChange }: { ws: Workspace; op
 
   const invalid = rows.filter((r) => !r.title.trim())
 
-  function submit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault()
     setTouched(true)
     if (invalid.length) {
       requestAnimationFrame(() => document.getElementById(`title-${invalid[0].rowId}`)?.focus())
       return
     }
-    const created = createJobs(ws.id, rows)
-    addAssets(created.flatMap((job, i) => rows[i].files.map((f) => fileToAsset(f, { workspaceId: ws.id, scope: 'job', jobId: job.id, uploadedBy: actorName }))))
-    created.forEach((job) => updateJob(job.id, { projectId }))
+    onOpenChange(false)
+    const created = await createJobs(ws.id, rows.map((r) => ({ title: r.title, description: r.description, dueDate: r.dueDate, priority: r.priority, type: r.type, assetIds: r.assetIds, projectId })))
+    if (!created) return
     toast.success(`Created ${created.length} ${noun}${created.length === 1 ? '' : 's'}`, {
       description: created.map((j) => j.key).join(', '),
     })
-    onOpenChange(false)
+    const files = created.flatMap((job, i) => rows[i].files.map((file) => ({ file, workspaceId: ws.id, scope: 'job' as const, jobId: job.id })))
+    if (files.length) await addAssets(files)
   }
 
   return (

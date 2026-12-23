@@ -6,20 +6,23 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenu
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { DAY_OPTIONS, JOB_TYPES, dayLabels, estimate } from '@/lib/estimates'
 import { PRIORITY_LABEL } from '@/lib/job-utils'
-import { generalId, useProjects } from '@/lib/projects'
-import { useStore } from '@/lib/store'
+import { generalId, useProjects } from '@/hooks/api/use-projects'
+import { useWorkspaces } from '@/hooks/api/use-workspaces'
+import { useAccess } from '@/hooks/api/use-access'
+import { useJobActions } from '@/hooks/api/use-jobs'
 import type { Job, Priority } from '@/lib/types'
 
-function useAccess(job: Job) {
-  const { workspaces, accessForProject } = useStore()
+function useJobAccess(job: Job) {
+  const { workspaces } = useWorkspaces()
+  const { accessForProject } = useAccess()
   const ws = workspaces.find((w) => w.id === job.workspaceId)
   return ws ? accessForProject(ws, job.projectId ?? generalId(ws.id)) : 'none'
 }
 
 export function PriorityMenu({ job, iconOnly }: { job: Job; iconOnly?: boolean }) {
-  const { updateJob } = useStore()
-  const access = useAccess(job)
-  if (access !== 'manage' && access !== 'contribute') return <PriorityLabel priority={job.priority} iconOnly={iconOnly} />
+  const { updateJob } = useJobActions()
+  const access = useJobAccess(job)
+  if (access !== 'manage') return <PriorityLabel priority={job.priority} iconOnly={iconOnly} />
   return (
     <span onClick={(e) => e.stopPropagation()}>
       <DropdownMenu>
@@ -47,9 +50,9 @@ export function Choice({ label, value, items, onChange, className }: { label: st
 
 /** Job type and delivery estimate. Managers can change both. */
 export function JobEstimate({ job }: { job: Job }) {
-  const { updateJob } = useStore()
+  const { updateJob } = useJobActions()
   const { projects } = useProjects(job.workspaceId)
-  const manage = useAccess(job) === 'manage'
+  const manage = useJobAccess(job) === 'manage'
   const project = projects.find((p) => p.id === (job.projectId ?? generalId(job.workspaceId)))
   const e = estimate(job, project?.delivery)
   const type = job.type ?? 'other'
@@ -66,12 +69,12 @@ export function JobEstimate({ job }: { job: Job }) {
 
 /** Managers approve or decline a pending client request. */
 export function RequestActions({ job }: { job: Job }) {
-  const { resolveJobRequest } = useStore()
-  if (useAccess(job) !== 'manage' || job.status !== 'requested' || job.requestDecision) return null
+  const { resolveJobRequest } = useJobActions()
+  if (useJobAccess(job) !== 'manage' || job.status !== 'requested' || job.requestDecision) return null
   return (
     <span className="inline-flex gap-1" onClick={(e) => e.stopPropagation()}>
-      <Button size="sm" variant="outline" onClick={() => { resolveJobRequest(job.id, false); toast.message(`Declined ${job.key}`) }}>Decline</Button>
-      <Button size="sm" onClick={() => { resolveJobRequest(job.id, true); toast.success(`Approved ${job.key}`) }}>Approve</Button>
+      <Button size="sm" variant="outline" onClick={() => { resolveJobRequest(job.id, false).then((ok) => ok !== undefined && toast.message(`Declined ${job.key}`)) }}>Decline</Button>
+      <Button size="sm" onClick={() => { resolveJobRequest(job.id, true).then((ok) => ok !== undefined && toast.success(`Approved ${job.key}`)) }}>Approve</Button>
     </span>
   )
 }

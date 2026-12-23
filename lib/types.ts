@@ -111,15 +111,69 @@ export interface ShareSettings {
 
 export interface Workspace {
   id: string
+  ownerId?: string
   name: string
   client: string
   key: string
   description: string
   defaultRevisionLimit: number
-  sharing: ShareSettings
   nextJobNumber: number
   createdAt: string
 }
+
+export interface Project {
+  id: string
+  workspaceId: string
+  number: number
+  name: string
+  rate: number
+  downpayment: number
+  downpaymentPaid: boolean
+  paid: boolean
+  description?: string
+  notes?: string
+  delivery?: Record<string, number>
+  typePrices?: Record<string, number>
+  expressType?: 'percent' | 'flat'
+  expressValue?: number
+  currency?: string
+  publicSlug?: string
+  sharing: ShareSettings
+  updates?: { at: string; text: string }[]
+}
+
+export interface Billing { name: string; address: string; email: string; payment: string }
+
+export interface Comment {
+  id: string
+  thread: string
+  rev: number
+  t: number | null
+  author?: string
+  by: string
+  text: string
+  resolved: boolean
+  internal: boolean
+  parent?: string
+  createdAt: string
+}
+
+export interface Activity {
+  id: string
+  workspaceId: string
+  actorId?: string
+  actor: string
+  type: string
+  text: string
+  href: string
+  assetId?: string
+  commentId?: string
+  t?: number
+  at: string
+  read: boolean
+}
+
+export type Access = 'none' | 'revoked' | 'sign_in' | 'view' | 'contribute' | 'manage'
 
 export interface Person {
   name: string

@@ -2,40 +2,35 @@
 
 import * as React from 'react'
 import { useRouter } from 'next/navigation'
-import { Link2Off } from 'lucide-react'
-import { projectSharing, projectsOf, useAllProjects } from '@/lib/projects'
-import { useStore } from '@/lib/store'
+import { useQuery } from '@tanstack/react-query'
+import { Link2Off, Lock } from 'lucide-react'
 import { AuthPrompt } from '@/components/auth/auth-prompt'
-import { AppShell } from '@/components/shell/app-shell'
 import { EmptyState } from '@/components/shell/access-gate'
+import { AppShell } from '@/components/shell/app-shell'
+import { useSession } from '@/hooks/api/use-auth'
+import { configured } from '@/lib/api/client'
+import { projectsApi } from '@/lib/api/projectsApi'
 
+/** Private share links. The token only says where to go; the database still requires an invited sign-in. */
 export function ShareRedirect({ token }: { token: string }) {
-  const { workspaces, role, viewAs } = useStore()
   const router = useRouter()
-  const projects = useAllProjects()
-  const shared = workspaces.flatMap((w) => projectsOf(projects, w.id).map((p) => ({ w, p, s: projectSharing(p, w) }))).find((x) => x.s.token === token)
-  // Links made before sharing moved to projects still open their workspace.
-  const ws = shared?.w ?? workspaces.find((w) => w.sharing.token === token)
-
+  const { session, loading } = useSession()
+  const q = useQuery({ queryKey: ['share', token], queryFn: () => projectsApi.resolveShare(token), enabled: configured && !!token, staleTime: 0 })
+  // Old token links to public projects are dead: public projects use /p/<slug>.
+  const target = q.data?.state === 'private' ? q.data : null
   React.useEffect(() => {
-    if (!ws) return
-    // A manager opening a public link sees what a visitor sees.
-    if (role === 'manager' && (shared?.s ?? ws.sharing).visibility === 'public') viewAs('public')
-    router.replace(shared ? `/project?ws=${ws.id}&id=${shared.p.id}&shared=1` : `/w?ws=${ws.id}`)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ws?.id])
+    if (target && session) router.replace(`/project?ws=${target.workspace_id}&id=${target.project_id}`)
+  }, [target, session, router])
+  const waiting = loading || (configured && !!token && q.isPending) || (!!target && !!session)
 
   return (
     <AppShell crumbs={[{ label: 'Shared link' }]}>
-      {ws ? (
+      {waiting ? (
         <p className="p-6 text-sm text-muted-foreground" aria-live="polite">Opening…</p>
+      ) : target ? (
+        <EmptyState icon={Lock} title="Sign in required" description="This project is private. Sign in with an invited email address to continue." action={<AuthPrompt />} />
       ) : (
-        <EmptyState
-          icon={Link2Off}
-          title="This link is invalid"
-          description="The share link may have been regenerated or revoked. Ask the workspace owner for a new one."
-          action={<AuthPrompt />}
-        />
+        <EmptyState icon={Link2Off} title="This link is invalid" description="This share link is no longer active. Ask the workspace owner for a current link." action={<AuthPrompt />} />
       )}
     </AppShell>
   )

@@ -1,14 +1,14 @@
 'use client'
 import * as React from 'react'
 import { usePreview } from '@/components/preview/preview-context'
-import { useStore } from '@/lib/store'
+import { useAssets } from '@/hooks/api/use-assets'
 
 export const tc = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 export const stampClass = 'rounded-[3px] bg-yellow-100 px-1 font-semibold tabular-nums text-yellow-900 hover:bg-yellow-200'
 
 /** Highlights m:ss in text. A click seeks, or opens the job's media at that time. */
 export function Stamped({ text, jobId, files, onSeek }: { text: string; jobId?: string; files?: string[]; onSeek?: (t: number) => void }) {
-  const { assets } = useStore()
+  const { assets } = useAssets()
   const preview = usePreview()
   const media = assets
     .filter((a) => (a.kind === 'video' || a.kind === 'audio') && (files ? files.includes(a.id) : a.jobId === jobId))

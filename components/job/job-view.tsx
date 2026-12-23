@@ -1,6 +1,7 @@
 'use client'
 
 import { EditableText } from '@/components/editable-text'
+import { EditableTitle } from '@/components/editable-title'
 import * as React from 'react'
 import Link from 'next/link'
 import { ArrowLeft, Calendar, Copy, SearchX, User } from 'lucide-react'
@@ -11,8 +12,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { JobEstimate, PriorityMenu, RequestActions } from '@/components/job/job-controls'
 import { ExemptionBadge, StatusLozenge } from '@/components/status-lozenge'
 import { DuplicateDialog } from '@/components/workspace/duplicate-dialog'
-import { generalId } from '@/lib/projects'
-import { useStore } from '@/lib/store'
+import { generalId } from '@/hooks/api/use-projects'
+import { useWorkspaces } from '@/hooks/api/use-workspaces'
+import { useJobActions, useJobs } from '@/hooks/api/use-jobs'
 import { STATUS_LABEL, STATUS_ORDER, formatDate } from '@/lib/job-utils'
 import type { JobStatus } from '@/lib/types'
 import { ReviewPanel } from './review-panel'
@@ -23,7 +25,9 @@ import { ActivityFeed } from './activity-feed'
 import { toast } from 'sonner'
 
 export function JobView({ wsId, jobId }: { wsId: string; jobId: string }) {
-  const { workspaces, jobs, setStatus, updateJob } = useStore()
+  const { workspaces } = useWorkspaces()
+  const { jobs } = useJobs()
+  const { setStatus, updateJob } = useJobActions()
   const ws = workspaces.find((w) => w.id === wsId)
   const job = jobs.find((j) => j.id === jobId && j.workspaceId === wsId)
   const [dup, setDup] = React.useState(false)
@@ -63,7 +67,9 @@ export function JobView({ wsId, jobId }: { wsId: string; jobId: string }) {
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="flex min-w-0 flex-col gap-2">
                     <p className="font-mono text-xs text-muted-foreground">{job.key}</p>
-                    <h1 className="text-2xl font-semibold tracking-tight text-balance">{job.title}</h1>
+                    <h1 className="text-2xl font-semibold tracking-tight text-balance">
+                      <EditableTitle value={job.title} canEdit={access !== 'view'} onSave={(title) => updateJob(job.id, { title }, 'renamed the job')} label="Job title" placeholder="Add a job title" emptyText="Untitled job" className="text-2xl font-semibold tracking-tight" />
+                    </h1>
                     <div className="flex flex-wrap items-center gap-2">
                       <StatusLozenge job={job} ws={ws} />
                       <RequestActions job={job} />

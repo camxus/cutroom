@@ -7,9 +7,9 @@ import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/co
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { useStore } from '@/lib/store'
+import { useJobActions } from '@/hooks/api/use-jobs'
+import { useAssetActions } from '@/hooks/api/use-assets'
 import { atRevisionLimit, effectiveLimit, formatBytes } from '@/lib/job-utils'
-import { fileToAsset } from '@/lib/uploads'
 import type { Job, Workspace } from '@/lib/types'
 import { toast } from 'sonner'
 
@@ -24,7 +24,8 @@ export function DeliverableUploadDialog({
   open: boolean
   onOpenChange: (o: boolean) => void
 }) {
-  const { addAssets, linkAssets, submitRevision, actorName } = useStore()
+  const { submitRevision } = useJobActions()
+  const { addAssets } = useAssetActions()
   const [files, setFiles] = React.useState<File[]>([])
   const [target, setTarget] = React.useState('new')
   const [note, setNote] = React.useState('')
@@ -51,20 +52,16 @@ export function DeliverableUploadDialog({
     <AppDialog open={open} onOpenChange={onOpenChange} className="sm:max-w-lg">
         <form
           className="flex flex-col gap-4"
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault()
             if (!files.length) return
             const rev = target === 'new' ? next : Number(target)
-            const created = files.map((f) => fileToAsset(f, { workspaceId: ws.id, scope: 'deliverable', jobId: job.id, revision: rev, uploadedBy: actorName }))
-            addAssets(created)
-            linkAssets(job.id, created.map((a) => a.id))
-            if (target === 'new') {
-              submitRevision(job.id, created.map((a) => a.id), note.trim() || undefined)
-              toast.success(`Rev ${next} submitted for review`)
-            } else {
-              toast.success(`Added ${files.length} file${files.length === 1 ? '' : 's'} to Rev ${rev}`)
-            }
             onOpenChange(false)
+            // Files are stored before the client is asked to review them.
+            const ids = await addAssets(files.map((file) => ({ file, workspaceId: ws.id, scope: 'deliverable', jobId: job.id, revision: rev })))
+            if (!ids) return
+            if (target !== 'new') return void toast.success(`Added ${files.length} file${files.length === 1 ? '' : 's'} to Rev ${rev}`)
+            if ((await submitRevision(job.id, ids as string[], note.trim() || undefined)) !== undefined) toast.success(`Rev ${next} submitted for review`)
           }}
         >
           <DialogHeader>

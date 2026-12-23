@@ -1,16 +1,19 @@
+'use client'
 import { Badge } from '@/components/ui/badge'
 import { STATUS_LABEL, STATUS_VARIANT, hasExemption, revisionText } from '@/lib/job-utils'
 import type { Job, Priority, Workspace } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { ChevronsUp, ChevronUp, ChevronDown, Equal, ShieldCheck } from 'lucide-react'
 
+import { useProjects } from '@/hooks/api/use-projects'
 import { isExpress } from '@/lib/express'
 
 export function StatusLozenge({ job, ws, showRevision = true }: { job: Job; ws: Workspace; showRevision?: boolean }) {
+  const { projects } = useProjects()
   return (
     <span className="inline-flex items-center gap-1.5">
       <Badge variant={STATUS_VARIANT[job.status]}>{STATUS_LABEL[job.status]}</Badge>
-      {isExpress(job) && <Badge variant="destructive">Express</Badge>}
+      {isExpress(job, projects.find((p) => p.id === job.projectId)?.delivery) && <Badge variant="destructive">Express</Badge>}
       {job.requestDecision === 'accepted' && job.status === 'todo' && <Badge variant="success">Request approved</Badge>}
       {showRevision && (
         <span className="font-mono text-xs whitespace-nowrap text-muted-foreground">

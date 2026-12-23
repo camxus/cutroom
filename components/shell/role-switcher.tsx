@@ -7,11 +7,16 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { useStore } from '@/lib/store'
+import { useSession } from '@/hooks/api/use-auth'
+import { useRole } from '@/hooks/api/use-access'
+import { signOut } from '@/hooks/api/use-auth'
 import type { Role } from '@/lib/types'
 
 export function RoleSwitcher() {
-  const { role, session, viewAs, signOut, actorName, allowedViews } = useStore()
+  const { session } = useSession()
+  const { role, viewAs } = useRole()
+  const actorName = session?.name ?? ''
+  const allowedViews: Role[] = session?.manager ? ['manager', 'client'] : ['client']
   const router = useRouter()
 
   if (!session) {
@@ -27,7 +32,6 @@ export function RoleSwitcher() {
   const items: Record<string, string> = {
     ...(allowedViews.includes('manager') ? { manager: 'Manager' } : {}),
     ...(allowedViews.includes('client') ? { client: 'Client' } : {}),
-    ...(role === 'public' ? { public: 'Public visitor' } : {}),
   }
   const who = role === 'manager' ? actorName : session.email
 
@@ -39,7 +43,7 @@ export function RoleSwitcher() {
             <Eye className="size-3.5" aria-hidden="true" />
             View as
           </label>
-          <Select value={role} onValueChange={(v) => v && viewAs(String(v) as Role)} items={items}>
+          <Select value={role} onValueChange={(v) => v && viewAs(v === 'client' ? 'client' : 'manager')} items={items}>
             <SelectTrigger id="view-as" size="sm" className="h-8 w-[160px]" aria-label="View as">
               <SelectValue />
             </SelectTrigger>

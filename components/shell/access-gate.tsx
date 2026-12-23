@@ -4,7 +4,13 @@ import Link from 'next/link'
 import { Lock, Link2Off, SearchX } from 'lucide-react'
 import { AuthPrompt } from '@/components/auth/auth-prompt'
 import { Button } from '@/components/ui/button'
-import { useStore, type Access } from '@/lib/store'
+import { useAccess } from '@/hooks/api/use-access'
+import { useSession } from '@/hooks/api/use-auth'
+import { useAssets } from '@/hooks/api/use-assets'
+import { useJobs } from '@/hooks/api/use-jobs'
+import { useProjects } from '@/hooks/api/use-projects'
+import { useWorkspaces } from '@/hooks/api/use-workspaces'
+import type { Access } from '@/lib/types'
 import type { Workspace } from '@/lib/types'
 
 export function EmptyState({
@@ -33,14 +39,24 @@ export function EmptyState({
 }
 
 export function AccessGate({ ws, projectId, children }: { ws?: Workspace; projectId?: string; children: (access: Access) => React.ReactNode }) {
-  const { accessFor, accessForProject } = useStore()
+  const { accessFor, accessForProject } = useAccess()
+  const { session, loading: signingIn } = useSession()
+  const loading = [useWorkspaces().loading, useProjects().loading, useJobs().loading, useAssets().loading].some(Boolean)
   const what = projectId ? 'project' : 'workspace'
+  if (signingIn || loading) return <p role="status" className="p-6 text-sm text-muted-foreground">Loading…</p>
+  if (!session) {
+    return <EmptyState icon={Lock} title="Sign in required" description={`Sign in to open this ${what}. Public projects open with their public link.`} action={<AuthPrompt />} />
+  }
+  if (signingIn || loading) return <p role="status" className="p-6 text-sm text-muted-foreground">Loading…</p>
+  if (!session) {
+    return <EmptyState icon={Lock} title="Sign in required" description={`Sign in to open this ${what}. Public projects open with their public link.`} action={<AuthPrompt />} />
+  }
   if (!ws) {
     return (
       <EmptyState
         icon={SearchX}
         title="Workspace not found"
-        description="This workspace does not exist or has been removed."
+        description="This workspace does not exist, or your email address has not been invited to it."
         action={<div className="flex items-center gap-2"><AuthPrompt /><Button variant="outline" render={<Link href="/" />} nativeButton={false}>Back to workspaces</Button></div>}
       />
     )

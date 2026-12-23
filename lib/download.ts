@@ -15,3 +15,11 @@ export async function downloadAsset(asset: Asset) {
 export async function downloadMany(assets: Asset[]) {
   for (const a of assets) if (a.kind !== 'link') await downloadAsset(a) // one Save panel at a time
 }
+
+/** For public pages: the browser saves straight from storage, without loading the file into memory first. */
+export function downloadPublicAsset(asset: Asset) {
+  if (asset.kind === 'link' && asset.url) return void openExternal(asset.url)
+  if (!asset.url) return void toast.error('This file is not available.')
+  // Storage names the download when asked; the `download` attribute is ignored across origins.
+  void openExternal(`${asset.url}&download=${encodeURIComponent(asset.name)}`)
+}

@@ -1,8 +1,8 @@
 import { jsPDF } from 'jspdf'
 import { isExpress, jobPrice } from './express'
 import { saveFile } from './native'
-import type { Billing, Project } from './projects'
-import type { Job, Workspace } from './types'
+
+import type { Job, Workspace, Billing, Project } from './types'
 
 export const CURRENCIES: Record<string, string> = { CAD: 'CAD', USD: 'USD', EUR: 'EUR', GBP: 'GBP', AUD: 'AUD', NZD: 'NZD', CHF: 'CHF', JPY: 'JPY' }
 export const money = (n: number, currency = 'CAD') => n.toLocaleString('en-CA', { style: 'currency', currency })

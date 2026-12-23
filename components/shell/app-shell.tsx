@@ -8,7 +8,8 @@ import { usePathname, useSearchParams } from 'next/navigation'
 import { ChevronRight, Clapperboard, LayoutGrid, Menu } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
-import { useStore } from '@/lib/store'
+import { useRole } from '@/hooks/api/use-access'
+import { useWorkspaces } from '@/hooks/api/use-workspaces'
 import { PreviewPane } from '@/components/preview/preview-pane'
 import { HeaderMenu } from '@/components/activity/header-menu'
 import { RoleSwitcher } from './role-switcher'
@@ -46,7 +47,8 @@ function Breadcrumbs({ crumbs }: { crumbs: Crumb[] }) {
 }
 
 function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
-  const { visibleWorkspaces, role } = useStore()
+  const { role } = useRole()
+  const { workspaces: visibleWorkspaces } = useWorkspaces()
   const pathname = usePathname()
   const query = useSearchParams()
 

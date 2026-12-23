@@ -4,22 +4,25 @@ import Link from 'next/link'
 import { ChevronRight, Folder } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { generalId, useProjects } from '@/lib/projects'
+import { generalId, useProjectActions, useProjects } from '@/hooks/api/use-projects'
 import { money, totals } from '@/lib/invoice'
-import { useStore } from '@/lib/store'
+import { useJobs } from '@/hooks/api/use-jobs'
+import { useAccess } from '@/hooks/api/use-access'
 import type { Job, Workspace } from '@/lib/types'
 
 export const projectJobs = (jobs: Job[], wsId: string, id: string) =>
   jobs.filter((j) => j.workspaceId === wsId && j.status !== 'requested' && j.requestDecision !== 'declined' && (j.projectId ?? generalId(wsId)) === id)
 
 export function ProjectsPanel({ ws, manage }: { ws: Workspace; manage: boolean }) {
-  const { jobs, accessForProject } = useStore()
-  const { projects, add } = useProjects(ws.id)
+  const { jobs } = useJobs()
+  const { accessForProject } = useAccess()
+  const { projects } = useProjects(ws.id)
+  const { create } = useProjectActions()
   const [name, setName] = React.useState('')
   return (
     <div className="flex max-w-3xl flex-col gap-4">
       {manage && (
-        <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (name.trim()) { add(name.trim()); setName('') } }}>
+        <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (name.trim()) { create(ws.id, { name: name.trim(), number: Math.max(0, ...projects.map((p) => p.number)) + 1, rate: 500 }); setName('') } }}>
           <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="New project name" aria-label="New project name" />
           <Button type="submit">Add project</Button>
         </form>

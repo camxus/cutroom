@@ -11,7 +11,9 @@ import { toast } from 'sonner'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { FileGrid, ViewToggle } from '@/components/files/file-grid'
-import { useStore } from '@/lib/store'
+import { useWorkspaces } from '@/hooks/api/use-workspaces'
+import { useJobs } from '@/hooks/api/use-jobs'
+import { useAssetActions, useAssets } from '@/hooks/api/use-assets'
 import { STATUS_LABEL, STATUS_ORDER } from '@/lib/job-utils'
 import { downloadMany } from '@/lib/download'
 import type { AssetKind } from '@/lib/types'
@@ -19,7 +21,10 @@ import type { AssetKind } from '@/lib/types'
 const TYPE_ITEMS: Record<string, string> = { all: 'All types', video: 'Videos', audio: 'Audio', document: 'Documents', photo: 'Photos', link: 'Links' }
 
 export function DeliverablesGallery({ wsId, projectId }: { wsId: string; projectId?: string }) {
-  const { workspaces, jobs, assets, deleteAssets } = useStore()
+  const { workspaces } = useWorkspaces()
+  const { jobs } = useJobs()
+  const { assets } = useAssets()
+  const { deleteAssets } = useAssetActions()
   const [confirming, setConfirming] = React.useState(false)
   const ws = workspaces.find((w) => w.id === wsId)
   const [jobFilter, setJobFilter] = React.useState('all')

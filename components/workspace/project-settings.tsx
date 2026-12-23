@@ -6,14 +6,13 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { DEFAULT_DAYS, JOB_TYPES, dayLabels } from '@/lib/estimates'
-import { typePrices } from '@/lib/express'
 import { CURRENCIES } from '@/lib/invoice'
-import type { Project } from '@/lib/projects'
+import type { Project } from '@/lib/types'
 
 const pick = (p: Project) => ({
   currency: p.currency ?? 'CAD', rate: p.rate, downpayment: p.downpayment, expressType: p.expressType ?? ('percent' as const),
   expressValue: p.expressValue ?? 0, downpaymentPaid: p.downpaymentPaid, paid: p.paid,
-  delivery: p.delivery ?? {}, typePrices: p.typePrices ?? typePrices(),
+  delivery: p.delivery ?? {}, typePrices: p.typePrices ?? {},
 })
 
 /** Every project setting is a draft until the one Save button is pressed. */

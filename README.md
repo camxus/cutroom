@@ -28,17 +28,23 @@ The result is `mac/dist/cutONE.dmg`.
 
 ## Accounts (Supabase)
 
-Put `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in `.env.local`, run the migrations in `supabase/migrations/` in order, and build.
+Put `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in `.env.local`, run `supabase/migrations/0001_init.sql` once on a fresh project, and build.
 
 In Supabase Auth, keep "Confirm email" and "Secure email change" on, and set the Site URL to your web app. Never add the service role key.
 
-## Demo data
+## Data
 
-Demo data is off unless `NEXT_PUBLIC_USE_MOCKS=true` (in `.env.local`, or a GitHub repository variable of the same name).
+Supabase is the only source of truth; the app cannot run without it. This device keeps the sign-in and the list of public projects you opened, nothing else.
+
+`lib/api/*Api.ts` talks to Supabase, `hooks/api/use-*.ts` wraps it with React Query, and row level security plus database functions decide who may do what. `supabase/tests.sql` checks those rules (throwaway database only).
+
+## Web hosting
+
+Deploy the Next.js app to a server host such as Vercel (`pnpm build`). Public links (`/p/<slug>`) need a server; the static export is only for the Mac app. Set `NEXT_PUBLIC_WEB_URL` to this address before building the Mac app.
 
 ## Signing in
 
-Anyone not signed in is a public viewer. With Supabase keys, accounts with the manager role get the manager view. Without keys there is no account server: sign-in is remembered on the device and is not verified.
+Workspaces you create are yours. Invited emails can contribute to the projects they were invited to. Anyone with a public link gets a read-only view without prices.
 
 Settings are read when the app is built: after changing `.env.local`, run `pnpm mac` again and quit the old app.
 

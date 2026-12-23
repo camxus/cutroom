@@ -1,22 +1,36 @@
 'use client'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { toast } from 'sonner'
+import * as React from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { authApi } from '@/lib/api/authApi'
-import { USE_MOCKS } from '@/lib/env'
+import { configured, supabase } from '@/lib/api/client'
+import { queryClient } from '@/lib/query-client'
 import { keys } from './query-keys'
 
-export function useAuth() {
-  const qc = useQueryClient()
-  const user = useQuery({ queryKey: keys.user, queryFn: () => (USE_MOCKS ? null : authApi.user()) })
-  const signIn = useMutation({
-    mutationFn: async (email: string) => { if (!USE_MOCKS) await authApi.sendMagicLink(email) },
-    onSuccess: () => toast.success('Check your email for the sign-in link'),
-    onError: (e) => toast.error(e.message),
-  })
-  const signOut = useMutation({
-    mutationFn: async () => { if (!USE_MOCKS) await authApi.signOut() },
-    onSuccess: () => qc.clear(),
-    onError: (e) => toast.error(e.message),
-  })
-  return { user, signIn, signOut }
+export function useSession() {
+  const q = useQuery({ queryKey: keys.session, queryFn: () => (configured ? authApi.session() : null), staleTime: Infinity })
+  return { session: q.data ?? null, loading: q.isPending }
 }
+
+/** Mounted once: drops the previous person's data when the account changes. */
+export function useAuthListener() {
+  React.useEffect(() => {
+    if (!configured) return
+    let user: string | undefined
+    const { data } = supabase().auth.onAuthStateChange((event, s) => {
+      if (event === 'TOKEN_REFRESHED') return
+      const changed = user !== s?.user.id
+      user = s?.user.id
+      // Calling Supabase inside this callback can deadlock, so defer.
+      setTimeout(() => {
+        if (changed) {
+          queryClient.removeQueries({ queryKey: ['db'] })
+          void queryClient.invalidateQueries({ queryKey: ['public'] })
+        }
+        void queryClient.invalidateQueries({ queryKey: keys.session })
+      }, 0)
+    })
+    return () => data.subscription.unsubscribe()
+  }, [])
+}
+
+export const signOut = () => authApi.signOut()

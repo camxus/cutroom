@@ -17,22 +17,27 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { webUrl } from '@/lib/native'
-import { projectSharing, type Project } from '@/lib/projects'
-import { formatDate, newToken } from '@/lib/job-utils'
-import type { ShareSettings, Workspace } from '@/lib/types'
+import { useProjectActions } from '@/hooks/api/use-projects'
+import { formatDate } from '@/lib/job-utils'
+import type { Project } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { toast } from 'sonner'
 
-export function SharingPanel({ ws, project, onSave }: { ws: Workspace; project: Project; onSave: (p: Project) => void }) {
+export function SharingPanel({ project }: { project: Project }) {
+  const actions = useProjectActions()
   const [email, setEmail] = React.useState('')
   const [emailError, setEmailError] = React.useState<string | null>(null)
-  const [confirm, setConfirm] = React.useState<'revoke' | 'regenerate' | null>(null)
+  const [confirm, setConfirm] = React.useState<'revoke' | 'regenerate' | 'private' | null>(null)
   const [origin, setOrigin] = React.useState('')
   React.useEffect(() => setOrigin(webUrl()), [])
 
-  const s = projectSharing(project, ws)
-  const set = (patch: Partial<ShareSettings>) => onSave({ ...project, public: undefined, sharing: { ...s, ...patch } })
-  const url = origin ? `${origin}/s?token=${s.token}` : 'Web address not set (NEXT_PUBLIC_WEB_URL)'
+  const s = project.sharing
+  const isPublic = s.visibility === 'public'
+  // Public projects have a slug link; private ones a token link that still needs an invited sign-in.
+  const path = isPublic ? (project.publicSlug ? `/p/${project.publicSlug}` : '') : `/s?token=${s.token}`
+  const url = !origin ? 'Web address not set (NEXT_PUBLIC_WEB_URL)' : path ? origin + path : 'No public link yet'
+  const done = (ok: unknown, message: string) => { if (ok !== undefined) toast.success(message) }
+  const publish = () => actions.setVisibility(project.id, 'public').then((ok) => done(ok, 'Project is now public'))
 
   async function copy() {
     try {
@@ -66,10 +71,7 @@ export function SharingPanel({ ws, project, onSave }: { ws: Workspace; project: 
                 type="radio"
                 name="visibility"
                 checked={s.visibility === value}
-                onChange={() => {
-                  set({ visibility: value })
-                  toast.success(`Project is now ${label.toLowerCase()}`)
-                }}
+                onChange={() => (value === 'public' ? publish() : setConfirm('private'))}
                 className="mt-0.5 size-4 accent-primary"
               />
               <span className="flex flex-col gap-0.5">
@@ -97,22 +99,25 @@ export function SharingPanel({ ws, project, onSave }: { ws: Workspace; project: 
             onFocus={(e) => e.currentTarget.select()}
             className={cn('min-w-64 flex-1 font-mono text-xs', s.revoked && 'text-muted-foreground line-through')}
           />
-          <Button variant="outline" onClick={copy} disabled={s.revoked}>
+          <Button variant="outline" onClick={copy} disabled={s.revoked || !path}>
             <Copy aria-hidden="true" />
             Copy
           </Button>
           {s.revoked ? (
-            <Button onClick={() => { set({ revoked: false }); toast.success('Link restored') }}>Restore link</Button>
+            <Button onClick={() => { actions.setRevoked(project.id, false).then((ok) => done(ok, 'Link restored')) }}>Restore link</Button>
           ) : (
             <Button variant="outline" onClick={() => setConfirm('revoke')}>
               <Link2Off aria-hidden="true" />
               Revoke
             </Button>
           )}
-          <Button variant="outline" onClick={() => setConfirm('regenerate')}>
-            <RefreshCw aria-hidden="true" />
-            Regenerate
-          </Button>
+          {!s.revoked && isPublic && !project.publicSlug && <Button onClick={publish}>Create public link</Button>}
+          {!s.revoked && (
+            <Button variant="outline" onClick={() => setConfirm('regenerate')}>
+              <RefreshCw aria-hidden="true" />
+              {isPublic ? 'New public link' : 'Regenerate'}
+            </Button>
+          )}
         </div>
       </section>
 
@@ -126,9 +131,8 @@ export function SharingPanel({ ws, project, onSave }: { ws: Workspace; project: 
             const value = email.trim().toLowerCase()
             if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return setEmailError('Enter a valid email address.')
             if (s.invites.some((i) => i.email.toLowerCase() === value)) return setEmailError('Already invited.')
-            set({ invites: [...s.invites, { email: value, invitedAt: new Date().toISOString() }] })
             setEmail('')
-            toast.success(`Invited ${value}`)
+            actions.invite(project.id, value).then((ok) => done(ok, `Invited ${value}`))
           }}
         >
           <div className="flex min-w-64 flex-1 flex-col gap-1">
@@ -167,8 +171,7 @@ export function SharingPanel({ ws, project, onSave }: { ws: Workspace; project: 
                   size="icon-sm"
                   aria-label={`Remove ${i.email}`}
                   onClick={() => {
-                    set({ invites: s.invites.filter((x) => x.email !== i.email) })
-                    toast.message(`Removed ${i.email}`)
+                    actions.uninvite(project.id, i.email).then((ok) => done(ok, `Removed ${i.email}`))
                   }}
                 >
                   <Trash2 />
@@ -182,11 +185,13 @@ export function SharingPanel({ ws, project, onSave }: { ws: Workspace; project: 
       <AlertDialog open={confirm !== null} onOpenChange={(o) => !o && setConfirm(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{confirm === 'revoke' ? 'Revoke share link?' : 'Regenerate share link?'}</AlertDialogTitle>
+            <AlertDialogTitle>{confirm === 'revoke' ? 'Revoke share link?' : confirm === 'private' ? 'Make this project private?' : 'Replace the share link?'}</AlertDialogTitle>
             <AlertDialogDescription>
               {confirm === 'revoke'
                 ? 'Anyone using the current link will lose access until you restore it. Invites stay in place.'
-                : 'A new link is created and the old one stops working immediately.'}
+                : confirm === 'private'
+                  ? 'The public link stops working. Only invited people can open the project.'
+                  : 'A new link is created and the old one stops working immediately.'}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -194,17 +199,13 @@ export function SharingPanel({ ws, project, onSave }: { ws: Workspace; project: 
             <AlertDialogAction
               variant={confirm === 'revoke' ? 'destructive' : 'default'}
               onClick={() => {
-                if (confirm === 'revoke') {
-                  set({ revoked: true })
-                  toast.success('Link revoked')
-                } else {
-                  set({ token: newToken(), revoked: false })
-                  toast.success('New link generated')
-                }
+                if (confirm === 'revoke') actions.setRevoked(project.id, true).then((ok) => done(ok, 'Link revoked'))
+                else if (confirm === 'private') actions.setVisibility(project.id, 'private').then((ok) => done(ok, 'Project is now private'))
+                else (isPublic ? actions.setVisibility(project.id, 'public', true) : actions.newToken(project.id)).then((ok) => done(ok, 'New link generated'))
                 setConfirm(null)
               }}
             >
-              {confirm === 'revoke' ? 'Revoke' : 'Regenerate'}
+              {confirm === 'revoke' ? 'Revoke' : confirm === 'private' ? 'Make private' : 'Replace link'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

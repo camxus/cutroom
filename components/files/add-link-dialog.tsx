@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { detectLinkProvider } from '@/lib/job-utils'
-import { isValidUrl } from '@/lib/uploads'
+import { isValidUrl } from '@/lib/api/assetsApi'
 
 export function AddLinkDialog({
   open,

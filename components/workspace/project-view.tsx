@@ -1,8 +1,6 @@
 'use client'
 import * as React from 'react'
 import Link from 'next/link'
-import { useSearchParams } from 'next/navigation'
-import { keep, load } from '@/lib/persist-lite'
 import { Globe, Loader2, Lock, Plus } from 'lucide-react'
 import { CreateJobsDialog } from './create-jobs-dialog'
 import { toast } from 'sonner'
@@ -14,10 +12,13 @@ import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { generalId, projectSharing, useBilling, useProjects } from '@/lib/projects'
+import { generalId, useProjectActions, useProjects } from '@/hooks/api/use-projects'
+import { useBilling } from '@/hooks/api/use-workspaces'
+import type { Project } from '@/lib/types'
 import { downloadInvoice, invoiceNumber, money, totals } from '@/lib/invoice'
 import { StatusLozenge } from '@/components/status-lozenge'
-import { useStore } from '@/lib/store'
+import { useWorkspaces } from '@/hooks/api/use-workspaces'
+import { useJobActions, useJobs } from '@/hooks/api/use-jobs'
 import { EditableText } from '@/components/editable-text'
 import { EditableTitle } from '@/components/editable-title'
 import { Stamped } from '@/components/stamped'
@@ -28,25 +29,26 @@ import { SharingPanel } from './sharing-panel'
 import { ProjectSettings } from './project-settings'
 
 export function ProjectView({ wsId, projectId }: { wsId: string; projectId: string }) {
-  const { workspaces, jobs, updateJob } = useStore()
-  const { projects, save } = useProjects(wsId)
-  const [from] = useBilling(wsId)
+  const { workspaces } = useWorkspaces()
+  const { jobs } = useJobs()
+  const { updateJob } = useJobActions()
+  const { projects } = useProjects(wsId)
+  const actions = useProjectActions()
+  const { billing } = useBilling(wsId)
   const [update, setUpdate] = React.useState('')
   const [busy, setBusy] = React.useState(false)
   const [tab, setTab] = React.useState('Project')
   const [requesting, setRequesting] = React.useState(false)
   const [creating, setCreating] = React.useState(false)
-  const { role, viewAs } = useStore()
-  const visiting = useSearchParams().get('shared') === '1'
   const ws = workspaces.find((w) => w.id === wsId)
   const p = projects.find((x) => x.id === projectId)
-  const sharing = ws && p ? projectSharing(p, ws) : undefined
-  const isPublic = sharing?.visibility === 'public' && !sharing.revoked
-  React.useEffect(() => {
-    if (!visiting || !isPublic) return
-    keep('shared-projects', [...new Set([...load<string[]>('shared-projects', []), projectId])])
-    if (role === 'manager') viewAs('public')
-  }, [visiting, isPublic, projectId])
+  // Only the changed columns are written, so two people editing different fields keep both.
+  const save = (next: Project) => {
+    if (!p) return
+    const patch = Object.fromEntries(Object.entries(next).filter(([k, v]) => k !== 'sharing' && JSON.stringify(v) !== JSON.stringify(p[k as keyof Project])))
+    if (Object.keys(patch).length) void actions.update(p.id, patch)
+  }
+  const isPublic = p?.sharing.visibility === 'public'
   const list = projectJobs(jobs, wsId, projectId)
   const pending = jobs.filter((j) => j.workspaceId === wsId && j.status === 'requested' && !j.requestDecision && (j.projectId ?? generalId(wsId)) === projectId)
   const items = Object.fromEntries(projects.map((x) => [x.id, x.name]))
@@ -62,7 +64,7 @@ export function ProjectView({ wsId, projectId }: { wsId: string; projectId: stri
           const invoice = async () => {
             setBusy(true)
             await new Promise((r) => setTimeout(r, 100))
-            try { await downloadInvoice(ws, p, list, from, number) }
+            try { await downloadInvoice(ws, p, list, billing ?? { name: '', address: '', email: '', payment: '' }, number) }
             catch { toast.error('Could not create the PDF. Try again.') }
             finally { setBusy(false) }
           }
@@ -87,7 +89,7 @@ export function ProjectView({ wsId, projectId }: { wsId: string; projectId: stri
                   <div className="flex min-w-0 flex-col gap-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <h1 className="text-xl font-semibold tracking-tight text-balance">
-                        <EditableTitle value={p.name} canEdit={access !== 'view'} onSave={(name) => save({ ...p, name })} label="Project name" placeholder="Add a project name" emptyText="Untitled project" className="text-xl font-semibold tracking-tight" />
+                        <EditableTitle value={p.name} canEdit={manage} onSave={(name) => save({ ...p, name })} label="Project name" placeholder="Add a project name" emptyText="Untitled project" className="text-xl font-semibold tracking-tight" />
                       </h1>
                       {isPublic
                         ? <Badge variant="info"><Globe aria-hidden="true" />Public</Badge>
@@ -98,8 +100,8 @@ export function ProjectView({ wsId, projectId }: { wsId: string; projectId: stri
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     {manage && <DuplicateProjectDialog wsId={wsId} project={p} />}
-                    {access === 'contribute' && role === 'client' && <Button onClick={() => setRequesting(true)}><Plus aria-hidden="true" />Request job</Button>}
-                    {access === 'contribute' && role === 'client' && <CreateJobsDialog ws={ws} open={requesting} onOpenChange={setRequesting} />}
+                    {access === 'contribute' && <Button onClick={() => setRequesting(true)}><Plus aria-hidden="true" />Request job</Button>}
+                    {access === 'contribute' && <CreateJobsDialog ws={ws} open={requesting} onOpenChange={setRequesting} />}
                     {manage && <CreateJobsDialog ws={ws} open={creating} onOpenChange={setCreating} />}
                     <Button variant="outline" render={<Link href={`/deliverables?ws=${wsId}&project=${p.id}`} />} nativeButton={false}>View deliverables</Button>
                     {manage && <Button onClick={() => setCreating(true)}><Plus aria-hidden="true" />Create job</Button>}
@@ -120,7 +122,7 @@ export function ProjectView({ wsId, projectId }: { wsId: string; projectId: stri
               </div>
 
               <div className={`flex flex-col gap-4 p-4 md:p-6 ${current === 'Project' ? 'max-w-6xl' : 'max-w-3xl'}`}>
-                {current === 'Sharing' && <SharingPanel ws={ws} project={p} onSave={save} />}
+                {current === 'Sharing' && <SharingPanel project={p} />}
 
                 {/* Stays mounted so unsaved edits survive a tab switch. */}
                 {manage && <div hidden={current !== 'Project Settings'}><ProjectSettings key={p.id} project={p} onSave={save} /></div>}
@@ -129,7 +131,7 @@ export function ProjectView({ wsId, projectId }: { wsId: string; projectId: stri
                   <>
                     <section className={card}>
                       <h2 className="font-semibold">Description</h2>
-                      <EditableText value={p.description ?? ''} canEdit={access !== 'view'} onSave={(description) => save({ ...p, description })} />
+                      <EditableText value={p.description ?? ''} canEdit={manage} onSave={(description) => save({ ...p, description })} />
                     </section>
                     <section className={card}>
                       <h2 className="font-semibold">Jobs</h2>

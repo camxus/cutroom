@@ -7,15 +7,17 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { EmptyState } from '@/components/shell/access-gate'
 import { FileGrid, ViewToggle } from '@/components/files/file-grid'
 import { AddLinkDialog } from '@/components/files/add-link-dialog'
-import { useStore } from '@/lib/store'
-import { fileToAsset, linkToAsset } from '@/lib/uploads'
+import { useJobs } from '@/hooks/api/use-jobs'
+import { useAssetActions, useAssets } from '@/hooks/api/use-assets'
 import type { Workspace } from '@/lib/types'
 import { toast } from 'sonner'
 
 const CATEGORIES = ['Logos', 'Intros & outros', 'Music', 'Brand guides', 'Other']
 
 export function MasterBucket({ ws }: { ws: Workspace }) {
-  const { assets, jobs, addAssets, actorName } = useStore()
+  const { jobs } = useJobs()
+  const { assets } = useAssets()
+  const { addAssets } = useAssetActions()
   const [view, setView] = React.useState<'grid' | 'list'>('grid')
   const [category, setCategory] = React.useState('all')
   const [linkOpen, setLinkOpen] = React.useState(false)
@@ -64,7 +66,7 @@ export function MasterBucket({ ws }: { ws: Workspace }) {
             onChange={(e) => {
               const files = Array.from(e.target.files ?? [])
               if (!files.length) return
-              addAssets(files.map((f) => fileToAsset(f, { workspaceId: ws.id, scope: 'master', uploadedBy: actorName, category: uploadCategory })))
+              addAssets(files.map((file) => ({ file, workspaceId: ws.id, scope: 'master' as const, category: uploadCategory })))
               toast.success(`Added ${files.length} file${files.length === 1 ? '' : 's'} to ${uploadCategory}`)
               e.target.value = ''
             }}
@@ -97,7 +99,7 @@ export function MasterBucket({ ws }: { ws: Workspace }) {
         open={linkOpen}
         onOpenChange={setLinkOpen}
         onAdd={(links) => {
-          addAssets(links.map((l) => linkToAsset(l.url, l.name, { workspaceId: ws.id, scope: 'master', uploadedBy: actorName, category: uploadCategory })))
+          addAssets(links.map((link) => ({ link, workspaceId: ws.id, scope: 'master' as const, category: uploadCategory })))
           toast.success(`Added ${links.length} link${links.length === 1 ? '' : 's'}`)
         }}
       />

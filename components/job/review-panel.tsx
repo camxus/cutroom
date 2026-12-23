@@ -6,7 +6,8 @@ import { AlertTriangle, Check, Hourglass, MessageSquareWarning, PlusCircle } fro
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { useStore, type Access } from '@/lib/store'
+import { useJobActions } from '@/hooks/api/use-jobs'
+import type { Access } from '@/lib/types'
 import { atRevisionLimit, effectiveLimit } from '@/lib/job-utils'
 import type { Job, Workspace } from '@/lib/types'
 import { toast } from 'sonner'
@@ -82,7 +83,7 @@ function NoteDialog({
 }
 
 export function ReviewPanel({ job, ws, access }: { job: Job; ws: Workspace; access: Access }) {
-  const { approve, requestChanges, requestExtraRevision, resolveExtraRevision } = useStore()
+  const { approve, requestChanges, requestExtraRevision, resolveExtraRevision } = useJobActions()
   const [dialog, setDialog] = React.useState<'changes' | 'extra' | null>(null)
   const limit = effectiveLimit(job, ws)
   const atLimit = atRevisionLimit(job, ws)
@@ -98,8 +99,8 @@ export function ReviewPanel({ job, ws, access }: { job: Job; ws: Workspace; acce
         <p className="text-sm leading-relaxed text-pretty">&ldquo;{job.extraRequest.note}&rdquo;</p>
       </div>
       <div className="flex gap-2">
-        <Button variant="outline" size="sm" onClick={() => { resolveExtraRevision(job.id, false); toast.message('Extra revision declined') }}>Decline</Button>
-        <Button size="sm" onClick={() => { resolveExtraRevision(job.id, true); toast.success('Granted 1 extra revision') }}>Grant 1 revision</Button>
+        <Button variant="outline" size="sm" onClick={() => { resolveExtraRevision(job.id, false).then((ok) => ok !== undefined && toast.message('Extra revision declined')) }}>Decline</Button>
+        <Button size="sm" onClick={() => { resolveExtraRevision(job.id, true).then((ok) => ok !== undefined && toast.success('Granted 1 extra revision')) }}>Grant 1 revision</Button>
       </div>
     </div>
   )
@@ -121,7 +122,7 @@ export function ReviewPanel({ job, ws, access }: { job: Job; ws: Workspace; acce
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button onClick={() => { approve(job.id); toast.success(`Approved Rev ${job.revision}`) }}>
+          <Button onClick={() => { approve(job.id).then((ok) => ok !== undefined && toast.success(`Approved Rev ${job.revision}`)) }}>
             <Check aria-hidden="true" />
             Approve
           </Button>
@@ -169,7 +170,7 @@ export function ReviewPanel({ job, ws, access }: { job: Job; ws: Workspace; acce
         description={`The editor will work on Rev ${job.revision + 1}.${limit !== null ? ` That uses ${job.revision + 1} of ${limit} revisions.` : ''}`}
         label="What needs to change?"
         submitLabel="Request changes"
-        onSubmit={(note) => { requestChanges(job.id, note); toast.success('Changes requested') }}
+        onSubmit={(note) => { requestChanges(job.id, note).then((ok) => ok !== undefined && toast.success('Changes requested')) }}
       />
       <NoteDialog
         open={dialog === 'extra'}
@@ -178,7 +179,7 @@ export function ReviewPanel({ job, ws, access }: { job: Job; ws: Workspace; acce
         description="The studio manager will grant or decline it. Once granted you can request changes again."
         label="Why do you need another revision?"
         submitLabel="Send request"
-        onSubmit={(note) => { requestExtraRevision(job.id, note); toast.success('Extra revision requested') }}
+        onSubmit={(note) => { requestExtraRevision(job.id, note).then((ok) => ok !== undefined && toast.success('Extra revision requested')) }}
       />
     </>
   )

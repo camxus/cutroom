@@ -7,14 +7,16 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { privateSharing, useProjects, type Project } from '@/lib/projects'
+import { useProjectActions, useProjects } from '@/hooks/api/use-projects'
+import type { Project } from '@/lib/types'
 
 const PARTS = { description: 'Description', notes: 'Notes', pricing: 'Currency, rate and downpayment amount', delivery: 'Default delivery times' }
 type Part = keyof typeof PARTS
 
 export function DuplicateProjectDialog({ wsId, project }: { wsId: string; project: Project }) {
   const router = useRouter()
-  const { projects, save } = useProjects(wsId)
+  const { projects } = useProjects(wsId)
+  const { create: createProject } = useProjectActions()
   const [open, setOpen] = React.useState(false)
   const [step, setStep] = React.useState(1)
   const [name, setName] = React.useState('')
@@ -23,17 +25,18 @@ export function DuplicateProjectDialog({ wsId, project }: { wsId: string; projec
     setOpen(o)
     if (o) { setStep(1); setName(`${project.name} (copy)`); setParts(Object.keys(PARTS) as Part[]) }
   }
-  const create = () => {
-    const id = crypto.randomUUID()
+  const create = async () => {
     const has = (k: Part) => parts.includes(k)
-    save({
-      id, workspaceId: wsId, name: name.trim(), number: Math.max(...projects.map((p) => p.number)) + 1,
+    const made = createProject(wsId, {
+      name: name.trim(), number: Math.max(...projects.map((p) => p.number)) + 1,
       description: has('description') ? project.description : '', notes: has('notes') ? project.notes : '',
       rate: has('pricing') ? project.rate : 500, downpayment: has('pricing') ? project.downpayment : 0,
-      currency: has('pricing') ? project.currency : undefined, typePrices: has('pricing') ? project.typePrices : {}, sharing: privateSharing(),
+      currency: has('pricing') ? project.currency : undefined, typePrices: has('pricing') ? project.typePrices : {}, 
       delivery: has('delivery') ? project.delivery : undefined, downpaymentPaid: false, paid: false, updates: [],
     })
     setOpen(false)
+    const id = await made
+    if (!id) return
     toast.success('Project duplicated')
     router.push(`/project?ws=${wsId}&id=${id}`)
   }

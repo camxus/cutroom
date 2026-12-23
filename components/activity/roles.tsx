@@ -3,7 +3,6 @@ import * as React from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { load, save } from '@/lib/persist'
 
 const ROLES = [['video_editor', 'Video editor'], ['manager', 'Manager'], ['client', 'Client']] as const
 
@@ -26,11 +25,11 @@ export function RoleChecks({ value, onChange }: { value: string[]; onChange: (ro
   )
 }
 
-export function RoleSelect({ label, onDone }: { label: string; onDone?: (roles: string[]) => void }) {
-  const [picked, setRoles] = React.useState<string[]>(() => load('roles', []))
+export function RoleSelect({ label, onDone }: { label: string; onDone: (roles: string[]) => void }) {
+  const [picked, setRoles] = React.useState<string[]>([])
   const roles = withManager(picked)
   return (
-    <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); save('roles', roles); onDone?.(roles) }}>
+    <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); onDone(roles) }}>
       <RoleChecks value={picked} onChange={setRoles} />
       <Button type="submit" className="self-start" disabled={!roles.length}>{label}</Button>
     </form>

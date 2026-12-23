@@ -9,7 +9,9 @@ import { AccessGate } from '@/components/shell/access-gate'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { useStore } from '@/lib/store'
+import { useUpdateWorkspace, useWorkspaces } from '@/hooks/api/use-workspaces'
+import { useRole } from '@/hooks/api/use-access'
+import { EditableTitle } from '@/components/editable-title'
 import { JobsPanel } from './jobs-panel'
 import { MasterBucket } from './master-bucket'
 import { ProjectsPanel } from './projects-panel'
@@ -21,7 +23,9 @@ import { toast } from 'sonner'
 const MANAGER_TABS = ['projects', 'jobs', 'master', 'settings'] as const
 
 export function WorkspaceView({ wsId, initialTab }: { wsId: string; initialTab?: string }) {
-  const { workspaces, role } = useStore()
+  const { workspaces } = useWorkspaces()
+  const { role } = useRole()
+  const updateWorkspace = useUpdateWorkspace()
   const ws = workspaces.find((w) => w.id === wsId)
   const router = useRouter()
   const [tab, setTab] = React.useState(initialTab ?? 'projects')
@@ -78,7 +82,9 @@ export function WorkspaceView({ wsId, initialTab }: { wsId: string; initialTab?:
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="flex min-w-0 flex-col gap-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h1 className="text-xl font-semibold tracking-tight text-balance">{ws.name}</h1>
+                      <h1 className="text-xl font-semibold tracking-tight text-balance">
+                        <EditableTitle value={ws.name} canEdit={access === 'manage'} onSave={(name) => updateWorkspace(ws.id, { name })} label="Workspace name" placeholder="Add a workspace name" emptyText="Untitled workspace" className="text-xl font-semibold tracking-tight" />
+                      </h1>
                       {access === 'view' && <Badge variant="neutral">View only</Badge>}
                     </div>
                     <p className="text-sm text-muted-foreground">

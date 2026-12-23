@@ -5,49 +5,43 @@ import { Bell, ChevronRight, Zap } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { usePreview } from '@/components/preview/preview-context'
-import { markRead, readAll, useActivity, type Activity } from '@/lib/activity'
-import { load } from '@/lib/persist'
-import { useStore } from '@/lib/store'
+import { useActivity } from '@/hooks/api/use-activity'
+import { useWorkspaces } from '@/hooks/api/use-workspaces'
+import type { Activity } from '@/lib/types'
+import { useAssets } from '@/hooks/api/use-assets'
+import { useSession } from '@/hooks/api/use-auth'
+import { useAccess, useRole } from '@/hooks/api/use-access'
 
 export function HeaderMenu() {
-  const { role, session, clientEmail, actorName, visibleWorkspaces, accessFor, accessForProject, jobs, assets } = useStore()
+  const { assets } = useAssets()
+  const { session } = useSession()
+  const { workspaces: visibleWorkspaces } = useWorkspaces()
   const router = useRouter()
   const preview = usePreview()
-  const entries = useActivity()
+  const { entries, markRead } = useActivity()
   const [open, setOpen] = React.useState(false)
   const [unreadOnly, setUnreadOnly] = React.useState(false)
-  const me = role === 'manager' ? 'manager' : (clientEmail ?? role)
-  const mine = entries.filter((a) => {
-    const ws = visibleWorkspaces.find((w) => w.id === a.workspaceId)
-    const access = ws && accessFor(ws)
-    if (!ws || !access || a.actor === actorName) return false
-    if (access === 'manage') return true
-    // Clients only hear about jobs, files and projects they can open.
-    const q = new URLSearchParams(a.href.split('?')[1])
-    const job = q.get('job'), project = a.href.startsWith('/project?') ? q.get('id') : null
-    if (job && !jobs.some((j) => j.id === job)) return false
-    if (project && accessForProject(ws, project) !== 'contribute') return false
-    if (a.assetId && !assets.some((x) => x.id === a.assetId)) return false
-    return access === 'contribute' && a.audience === 'all'
-  })
-  const muted = load<string[]>('muted', [])
+  // The database returns only what this person may see.
+  const mine = entries.filter((a) => a.actorId !== session?.id)
+  const muted = session?.muted ?? []
   const shown = mine.filter((a) => !muted.includes(a.type.split('.')[0].replace('extra_revision', 'revision')))
-  const unread = shown.filter((a) => !a.readBy.includes(me))
+  const unread = shown.filter((a) => !a.read)
   const go = (a: Activity) => {
-    markRead(a.id, me); setOpen(false)
+    if (!a.read) markRead([a.id]); setOpen(false)
     const asset = assets.find((x) => x.id === a.assetId)
     const hash = asset ? `#asset=${asset.id}${a.t === undefined ? '' : `&t=${a.t}`}${a.commentId ? `&comment=${a.commentId}` : ''}` : ''
     router.push(a.href + hash)
     if (asset) preview.open([asset.id], asset.id, a.t, a.commentId)
   }
-  // A copied link with #asset= opens the same dialog on load.
+  // A copied link with #asset= opens the same dialog once the files have loaded.
+  const opened = React.useRef(false)
   React.useEffect(() => {
     const q = new URLSearchParams(location.hash.slice(1))
-    const id = q.get('asset')
-    const asset = assets.find((x) => x.id === id)
-    const ws = visibleWorkspaces.find((w) => w.id === asset?.workspaceId)
-    if (asset && ws) preview.open([asset.id], asset.id, q.has('t') ? Number(q.get('t')) : undefined, q.get('comment') ?? undefined)
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+    const asset = assets.find((x) => x.id === q.get('asset'))
+    if (opened.current || !asset) return
+    opened.current = true
+    preview.open([asset.id], asset.id, q.has('t') ? Number(q.get('t')) : undefined, q.get('comment') ?? undefined)
+  }, [assets]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Visitors have no activity and no account.
   if (!session) return null
@@ -63,11 +57,11 @@ export function HeaderMenu() {
           <div className="flex items-center gap-1 border-b p-2">
             <b className="mr-auto text-sm">Activity</b>
             {[false, true].map((u) => <Button key={String(u)} size="sm" variant={unreadOnly === u ? 'secondary' : 'ghost'} onClick={() => setUnreadOnly(u)}>{u ? 'Unread' : 'All'}</Button>)}
-            <Button size="sm" variant="ghost" disabled={!unread.length} onClick={() => readAll(unread.map((a) => a.id), me)}>Mark all as read</Button>
+            <Button size="sm" variant="ghost" disabled={!unread.length} onClick={() => markRead(unread.map((a) => a.id))}>Mark all as read</Button>
           </div>
           <ul className="max-h-96 overflow-y-auto">
             {(unreadOnly ? unread : shown).map((a) => {
-              const fresh = !a.readBy.includes(me)
+              const fresh = !a.read
               return (
                 <li key={a.id}>
                   <button type="button" onClick={() => go(a)} className={`group flex w-full items-center gap-2 border-b border-l-4 px-3 py-2 text-left text-sm hover:bg-secondary ${fresh ? 'border-l-primary bg-info-subtle' : 'border-l-transparent'}`}>

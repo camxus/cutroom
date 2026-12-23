@@ -4,16 +4,24 @@ import * as React from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { useBilling } from '@/lib/projects'
-import { useStore } from '@/lib/store'
+import { useBilling } from '@/hooks/api/use-workspaces'
+import type { Billing } from '@/lib/types'
+import { useJobs } from '@/hooks/api/use-jobs'
+import { useUpdateWorkspace } from '@/hooks/api/use-workspaces'
 import type { Workspace } from '@/lib/types'
 import { toast } from 'sonner'
 
 function InvoiceDetails({ wsId }: { wsId: string }) {
-  const [saved, save] = useBilling(wsId)
+  const { billing, save } = useBilling(wsId)
+  // The form appears once the saved details have loaded, so it can never overwrite them with blanks.
+  if (!billing) return null
+  return <BillingForm saved={billing} save={save} />
+}
+
+function BillingForm({ saved, save }: { saved: Billing; save: (b: Billing) => Promise<unknown> }) {
   const [v, setV] = React.useState(saved)
   return (
-    <form className="flex max-w-xl flex-col gap-3" onSubmit={(e) => { e.preventDefault(); save(v); toast.success('Invoice details saved') }}>
+    <form className="flex max-w-xl flex-col gap-3" onSubmit={(e) => { e.preventDefault(); save(v).then((ok) => ok !== undefined && toast.success('Invoice details saved')) }}>
       <h2 className="text-base font-semibold">Invoice details</h2>
       {([['name', 'Business name'], ['address', 'Business address'], ['email', 'Billing email'], ['payment', 'Payment instructions']] as const).map(([k, label]) => (
         <div key={k} className="flex flex-col gap-1.5">
@@ -27,7 +35,8 @@ function InvoiceDetails({ wsId }: { wsId: string }) {
 }
 
 export function SettingsPanel({ ws }: { ws: Workspace }) {
-  const { updateWorkspace, jobs } = useStore()
+  const { jobs } = useJobs()
+  const updateWorkspace = useUpdateWorkspace()
   const [name, setName] = React.useState(ws.name)
   const [client, setClient] = React.useState(ws.client)
   const [description, setDescription] = React.useState(ws.description)
@@ -45,8 +54,7 @@ export function SettingsPanel({ ws }: { ws: Workspace }) {
       onSubmit={(e) => {
         e.preventDefault()
         if (!name.trim() || !client.trim() || !limitValid) return
-        updateWorkspace(ws.id, { name: name.trim(), client: client.trim(), description: description.trim(), defaultRevisionLimit: limitNum })
-        toast.success('Settings saved')
+        updateWorkspace(ws.id, { name: name.trim(), client: client.trim(), description: description.trim(), defaultRevisionLimit: limitNum }).then((ok) => ok !== undefined && toast.success('Settings saved'))
       }}
     >
       <h2 className="text-base font-semibold">Workspace settings</h2>

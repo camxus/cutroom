@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 pnpm install --no-frozen-lockfile
 rm -rf .next out   # settings from .env are baked in, so never reuse an old build
-pnpm build
+CUTONE_STATIC=1 pnpm build
 swift build -c release --package-path mac --arch arm64 --arch x86_64
 BIN=$(swift build -c release --package-path mac --arch arm64 --arch x86_64 --show-bin-path)
 APP=mac/dist/cutONE.app

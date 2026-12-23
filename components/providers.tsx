@@ -1,19 +1,16 @@
 'use client'
 import * as React from 'react'
-import { restoreFiles } from '@/lib/files'
+import { useAuthListener } from '@/hooks/api/use-auth'
+import { queryClient } from '@/lib/query-client'
 import { bridge } from '@/lib/native'
-import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { toast } from 'sonner'
+import { QueryClientProvider } from '@tanstack/react-query'
 
 export function Providers({ children }: { children: React.ReactNode }) {
-  const [client] = React.useState(() => new QueryClient({
-    defaultOptions: { queries: { staleTime: 30_000 } },
-    queryCache: new QueryCache({ onError: (e) => toast.error(e.message) }),
-  }))
-  // Render on the client only, so saved data and query strings are available on first paint.
+  useAuthListener()
+  // Render on the client only, so the sign-in and query strings are available on first paint.
   const [ready, setReady] = React.useState(false)
   React.useEffect(() => {
-    restoreFiles().catch(() => {}).finally(() => setReady(true))
+    setReady(true)
     const mac = bridge()
     if (!mac) return
     document.documentElement.classList.add('mac')
@@ -34,5 +31,5 @@ export function Providers({ children }: { children: React.ReactNode }) {
     return () => clearTimeout(t)
   }, [ready])
   if (!ready) return null
-  return <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
 }

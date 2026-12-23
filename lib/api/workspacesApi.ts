@@ -1,12 +1,24 @@
-import { supabase, unwrap } from './client'
-
-export interface WorkspaceRow { id: string; name: string; client: string; key: string; default_revision_limit: number }
+import type { Billing, Workspace } from '@/lib/types'
+import { all, newId, supabase, unwrap } from './client'
+import { toWorkspace } from './map'
 
 export const workspacesApi = {
-  list: async () => unwrap(await supabase().from('workspaces').select('*').order('created_at')) as WorkspaceRow[],
-  create: async (input: { name: string; client: string; key: string }) =>
-    unwrap(await supabase().from('workspaces').insert(input).select().single()) as WorkspaceRow,
-  invite: async (workspaceId: string, email: string) => {
-    unwrap(await supabase().from('invites').insert({ workspace_id: workspaceId, email: email.trim().toLowerCase() }))
+  list: async () => (await all((a, b) => supabase().from('workspaces').select('*').order('created_at', { ascending: false }).range(a, b))).map(toWorkspace),
+  create: async (v: { name: string; client: string; key: string; defaultRevisionLimit: number }) => {
+    const id = newId('ws')
+    unwrap(await supabase().rpc('create_workspace', { p_id: id, p_name: v.name, p_client: v.client, p_key: v.key, p_limit: v.defaultRevisionLimit }))
+    return id
+  },
+  update: async (id: string, p: Partial<Workspace>) => {
+    const row = { name: p.name, client: p.client, key: p.key, description: p.description, default_revision_limit: p.defaultRevisionLimit }
+    const data = unwrap(await supabase().from('workspaces').update(row).eq('id', id).select('id'))
+    if (!data?.length) throw new Error('Only the workspace owner can change these settings.')
+  },
+  billing: async (workspaceId: string): Promise<Billing> => {
+    const row = unwrap(await supabase().from('billing').select('name, address, email, payment').eq('workspace_id', workspaceId).maybeSingle())
+    return row ?? { name: '', address: '', email: '', payment: '' }
+  },
+  saveBilling: async (workspaceId: string, b: Billing) => {
+    unwrap(await supabase().from('billing').upsert({ workspace_id: workspaceId, name: b.name, address: b.address, email: b.email, payment: b.payment }))
   },
 }

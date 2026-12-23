@@ -1,4 +1,5 @@
 'use client'
+import { SharedWorkspaces } from '@/components/public/shared-workspaces'
 import { AppDialog } from '@/components/app-dialog'
 
 import * as React from 'react'
@@ -13,7 +14,11 @@ import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { useStore } from '@/lib/store'
+import { useCreateWorkspace } from '@/hooks/api/use-workspaces'
+import { useWorkspaces } from '@/hooks/api/use-workspaces'
+import { useJobs } from '@/hooks/api/use-jobs'
+import { useSession } from '@/hooks/api/use-auth'
+import { useRole } from '@/hooks/api/use-access'
 import { formatDate } from '@/lib/job-utils'
 import { toast } from 'sonner'
 
@@ -26,7 +31,7 @@ function useMounted() {
 }
 
 function NewWorkspaceDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
-  const { createWorkspace } = useStore()
+  const createWorkspace = useCreateWorkspace()
   const router = useRouter()
   const [name, setName] = React.useState('')
   const [client, setClient] = React.useState('')
@@ -38,13 +43,14 @@ function NewWorkspaceDialog({ open, onOpenChange }: { open: boolean; onOpenChang
     <AppDialog open={open} onOpenChange={onOpenChange} className="sm:max-w-md">
         <form
           className="flex flex-col gap-4"
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault()
             if (!name.trim() || !client.trim() || !keyValid) return
-            const ws = createWorkspace({ name, client, key, defaultRevisionLimit: Math.max(0, Number(limit) || 0) })
-            toast.success(`Created ${ws.name}`)
             onOpenChange(false)
-            router.push(`/w?ws=${ws.id}`)
+            const id = await createWorkspace({ name, client, key, defaultRevisionLimit: Math.max(0, Number(limit) || 0) })
+            if (!id) return
+            toast.success(`Created ${name}`)
+            router.push(`/w?ws=${id}`)
           }}
         >
           <DialogHeader>
@@ -90,10 +96,13 @@ function NewWorkspaceDialog({ open, onOpenChange }: { open: boolean; onOpenChang
 }
 
 export function WorkspacesList() {
-  const { visibleWorkspaces, jobs, role, clientEmail, session } = useStore()
+  const { jobs } = useJobs()
+  const { session } = useSession()
+  const { role } = useRole()
+  const { workspaces: visibleWorkspaces, loading } = useWorkspaces()
   const [query, setQuery] = React.useState('')
   const [creating, setCreating] = React.useState(false)
-  const mounted = useMounted()
+  const mounted = useMounted() && !loading
 
   const list = visibleWorkspaces.filter((ws) =>
     `${ws.name} ${ws.client} ${ws.key}`.toLowerCase().includes(query.toLowerCase())
@@ -109,7 +118,7 @@ export function WorkspacesList() {
               {role === 'manager'
                 ? 'Every client workspace your studio manages.'
                 : role === 'client'
-                  ? `Workspaces shared with ${clientEmail}.`
+                  ? `Workspaces shared with ${session?.email}.`
                   : session
                     ? 'Visitors open public projects with a share link.'
                     : 'Sign in to see your workspaces. Public projects open with a share link.'}
@@ -198,6 +207,7 @@ export function WorkspacesList() {
             </Table>
           )}
         </div>
+        <SharedWorkspaces />
       </div>
       <NewWorkspaceDialog open={creating} onOpenChange={setCreating} />
     </AppShell>

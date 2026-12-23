@@ -12,7 +12,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { EmptyState } from '@/components/shell/access-gate'
 import { PriorityMenu } from '@/components/job/job-controls'
 import { ExemptionBadge, StatusLozenge } from '@/components/status-lozenge'
-import { useStore, useWorkspaceJobs, type Access } from '@/lib/store'
+import { useJobActions, useJobs } from '@/hooks/api/use-jobs'
+import { useRole } from '@/hooks/api/use-access'
+import type { Access } from '@/lib/types'
 import { STATUS_LABEL, STATUS_ORDER, formatDate } from '@/lib/job-utils'
 import type { Job, JobStatus, Workspace } from '@/lib/types'
 import { CreateJobsDialog } from './create-jobs-dialog'
@@ -34,7 +36,7 @@ function JobLink({ ws, job }: { ws: Workspace; job: Job }) {
 }
 
 function PendingRequests({ ws, jobs }: { ws: Workspace; jobs: Job[] }) {
-  const { resolveJobRequest } = useStore()
+  const { resolveJobRequest } = useJobActions()
   if (jobs.length === 0) return null
   return (
     <section aria-labelledby="requests-heading" className="flex flex-col gap-2 rounded-[3px] border-2 border-warning/40 bg-warning-subtle p-3">
@@ -108,7 +110,7 @@ function StatusSelect({
 }
 
 function JobsBoard({ ws, jobs, canMove }: { ws: Workspace; jobs: Job[]; canMove: boolean }) {
-  const { setStatus } = useStore()
+  const { setStatus } = useJobActions()
   const [dragId, setDragId] = React.useState<string>()
   const [over, setOver] = React.useState<JobStatus>()
   const move = (id: string | undefined, to: JobStatus | undefined) => {
@@ -179,8 +181,9 @@ function JobsBoard({ ws, jobs, canMove }: { ws: Workspace; jobs: Job[]; canMove:
 }
 
 export function JobsPanel({ ws, access }: { ws: Workspace; access: Access }) {
-  const { role, setStatus } = useStore()
-  const all = useWorkspaceJobs(ws.id)
+  const { setStatus } = useJobActions()
+  const { role } = useRole()
+  const all = useJobs(ws.id).jobs
   const [query, setQuery] = React.useState('')
   const [status, setStatusFilter] = React.useState<string>('all')
   const [view, setView] = React.useState<'table' | 'board'>('table')

@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
-import { useStore } from '@/lib/store'
+import { useJobActions } from '@/hooks/api/use-jobs'
 import { effectiveLimit } from '@/lib/job-utils'
 import type { Job, Workspace } from '@/lib/types'
 import { cn } from '@/lib/utils'
@@ -15,7 +15,7 @@ import { toast } from 'sonner'
 type Mode = 'default' | 'count' | 'unlimited'
 
 export function RevisionLimitControl({ job, ws }: { job: Job; ws: Workspace }) {
-  const { setLimitOverride } = useStore()
+  const { setLimitOverride } = useJobActions()
   const current: Mode = job.limitOverride?.type ?? 'default'
   const [editing, setEditing] = React.useState(false)
   const [mode, setMode] = React.useState<Mode>(current)

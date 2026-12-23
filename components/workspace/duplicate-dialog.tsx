@@ -6,7 +6,7 @@ import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/co
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
-import { useStore } from '@/lib/store'
+import { useJobActions, useJobs } from '@/hooks/api/use-jobs'
 import { toast } from 'sonner'
 
 export function DuplicateDialog({
@@ -18,7 +18,8 @@ export function DuplicateDialog({
   onClose: () => void
   onDone?: () => void
 }) {
-  const { jobs, duplicateJobs } = useStore()
+  const { jobs } = useJobs()
+  const { duplicateJobs } = useJobActions()
   const [include, setInclude] = React.useState(true)
   const sources = jobs.filter((j) => jobIds?.includes(j.id))
   const n = sources.length
@@ -51,13 +52,14 @@ export function DuplicateDialog({
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Cancel</Button>
           <Button
-            onClick={() => {
-              const created = duplicateJobs(jobIds ?? [], include)
+            onClick={async () => {
+              onDone?.()
+              onClose()
+              const created = await duplicateJobs(jobIds ?? [], include)
+              if (!created) return
               toast.success(`Duplicated ${created.length} job${created.length === 1 ? '' : 's'}`, {
                 description: created.map((j) => j.key).join(', '),
               })
-              onDone?.()
-              onClose()
             }}
           >
             Duplicate

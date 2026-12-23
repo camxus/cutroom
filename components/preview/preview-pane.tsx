@@ -7,7 +7,8 @@ import { ChevronLeft, ChevronRight, Download, ExternalLink, Link2, X, AlertTrian
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { usePreview } from './preview-context'
-import { useStore } from '@/lib/store'
+import { useJobs } from '@/hooks/api/use-jobs'
+import { useAssets } from '@/hooks/api/use-assets'
 import { openExternal } from '@/lib/native'
 import { WithComments } from './video-comments'
 import { DialogTitle } from '@/components/ui/dialog'
@@ -71,7 +72,8 @@ function MediaView({ asset, onError }: { asset: Asset; onError: () => void }) {
 
 function PreviewBody() {
   const { state, close, step } = usePreview()
-  const { assets, jobs } = useStore()
+  const { jobs } = useJobs()
+  const { assets } = useAssets()
   const [failed, setFailed] = React.useState(false)
   const headingRef = React.useRef<HTMLHeadingElement>(null)
 

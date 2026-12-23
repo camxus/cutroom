@@ -1,9 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import { Inter, JetBrains_Mono } from 'next/font/google'
 import { UploadSidebar } from '@/components/upload-sidebar'
-import { ActivityRecorder } from '@/components/activity/recorder'
 import { DialogProvider } from '@/components/dialog-provider'
-import { StoreProvider } from '@/lib/store'
 import { PreviewProvider } from '@/components/preview/preview-context'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -31,17 +29,14 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="en" className={`${inter.variable} ${jetbrains.variable} bg-background`}>
       <body className="antialiased">
         <Providers>
-        <StoreProvider>
           <TooltipProvider>
             <PreviewProvider>
               <DialogProvider>
-              <ActivityRecorder />
               <UploadSidebar />
               <ShellFrame>{children}</ShellFrame>
               </DialogProvider>
             </PreviewProvider>
           </TooltipProvider>
-        </StoreProvider>
         </Providers>
         <Toaster position="bottom-left" />
       </body>
