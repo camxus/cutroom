@@ -4,6 +4,7 @@ import * as React from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { useSession } from '@/hooks/api/use-auth'
 import { useBilling } from '@/hooks/api/use-workspaces'
 import type { Billing } from '@/lib/types'
 import { useJobs } from '@/hooks/api/use-jobs'
@@ -35,6 +36,7 @@ function BillingForm({ saved, save }: { saved: Billing; save: (b: Billing) => Pr
 }
 
 export function SettingsPanel({ ws }: { ws: Workspace }) {
+  const { session } = useSession()
   const { jobs } = useJobs()
   const updateWorkspace = useUpdateWorkspace()
   const [name, setName] = React.useState(ws.name)
@@ -106,7 +108,7 @@ export function SettingsPanel({ ws }: { ws: Workspace }) {
         </Button>
       </div>
     </form>
-    <InvoiceDetails wsId={ws.id} />
+    {ws.ownerId === session?.id && <InvoiceDetails wsId={ws.id} />}
     </div>
   )
 }

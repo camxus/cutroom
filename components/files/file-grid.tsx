@@ -19,6 +19,8 @@ export interface FileGridProps {
   selectable?: boolean
   /** Select mode: a tap anywhere on a file toggles it instead of opening it. */
   selecting?: boolean
+  /** Lets files be dragged onto a folder. Dragging a selected file takes the whole selection. */
+  draggableFiles?: boolean
   selected?: string[]
   onSelectedChange?: (ids: string[]) => void
   onUnlink?: (asset: Asset) => void
@@ -31,7 +33,7 @@ function SourceBadge({ asset }: { asset: Asset }) {
   return null
 }
 
-export function FileGrid({ assets, view = 'grid', selectable, selecting, selected = [], onSelectedChange, onUnlink, meta }: FileGridProps) {
+export function FileGrid({ assets, view = 'grid', selectable, selecting, draggableFiles, selected = [], onSelectedChange, onUnlink, meta }: FileGridProps) {
   const preview = usePreview()
   const ids = assets.map((a) => a.id)
   const activeId = preview.state ? preview.state.ids[preview.state.index] : undefined
@@ -90,7 +92,8 @@ export function FileGrid({ assets, view = 'grid', selectable, selecting, selecte
           </TableHeader>
           <TableBody>
             {assets.map((a) => (
-              <TableRow key={a.id} data-state={selected.includes(a.id) || activeId === a.id ? 'selected' : undefined}>
+              <TableRow key={a.id} draggable={draggableFiles}
+                onDragStart={draggableFiles ? (e) => e.dataTransfer.setData(DRAG_ASSETS, JSON.stringify(selected.includes(a.id) ? selected : [a.id])) : undefined} data-state={selected.includes(a.id) || activeId === a.id ? 'selected' : undefined}>
                 {selectable && (
                   <TableCell {...boxProps(a.id)}>
                     <Checkbox
@@ -146,6 +149,8 @@ export function FileGrid({ assets, view = 'grid', selectable, selecting, selecte
         return (
           <li
             key={a.id}
+            draggable={draggableFiles}
+            onDragStart={draggableFiles ? (e) => e.dataTransfer.setData(DRAG_ASSETS, JSON.stringify(selected.includes(a.id) ? selected : [a.id])) : undefined}
             className={cn(
               selectable && 'select-none',
               'group relative flex flex-col overflow-hidden rounded-[3px] border-2 bg-card transition-colors',
@@ -199,6 +204,9 @@ export function FileGrid({ assets, view = 'grid', selectable, selecting, selecte
     </ul>
   )
 }
+
+/** Marks a drag of files already in the app, as opposed to files from the device. */
+export const DRAG_ASSETS = 'application/x-cutone-assets'
 
 export function ViewToggle({ view, onChange }: { view: 'grid' | 'list'; onChange: (v: 'grid' | 'list') => void }) {
   return (

@@ -1,4 +1,5 @@
 'use client'
+import { WorkspaceSharing } from '@/components/workspace/workspace-sharing'
 import { ContentCalendar } from '@/components/workspace/content-calendar'
 
 import * as React from 'react'
@@ -21,7 +22,7 @@ import { BulkDropDialog } from './bulk-drop-dialog'
 import { isVideoFile } from '@/lib/job-utils'
 import { toast } from 'sonner'
 
-const MANAGER_TABS = ['projects', 'jobs', 'calendar', 'master', 'settings'] as const
+const MANAGER_TABS = ['projects', 'jobs', 'calendar', 'master', 'sharing', 'settings'] as const
 
 export function WorkspaceView({ wsId, initialTab }: { wsId: string; initialTab?: string }) {
   const { workspaces } = useWorkspaces()
@@ -49,19 +50,20 @@ export function WorkspaceView({ wsId, initialTab }: { wsId: string; initialTab?:
             <div
               className="relative flex min-h-full flex-col"
               onDragEnter={(e) => {
-                if (!canContribute || !e.dataTransfer.types.includes('Files')) return
+                if (!canContribute || effectiveTab === 'master' || !e.dataTransfer.types.includes('Files')) return
                 dragDepth.current += 1
                 setDragging(true)
               }}
               onDragOver={(e) => {
-                if (canContribute && e.dataTransfer.types.includes('Files')) e.preventDefault()
+                if (canContribute && effectiveTab !== 'master' && e.dataTransfer.types.includes('Files')) e.preventDefault()
               }}
               onDragLeave={() => {
                 dragDepth.current = Math.max(0, dragDepth.current - 1)
                 if (dragDepth.current === 0) setDragging(false)
               }}
               onDrop={(e) => {
-                if (!canContribute) return
+                // On the Master Bucket, dropped files are uploaded there instead.
+                if (!canContribute || effectiveTab === 'master') return
                 e.preventDefault()
                 dragDepth.current = 0
                 setDragging(false)
@@ -108,11 +110,12 @@ export function WorkspaceView({ wsId, initialTab }: { wsId: string; initialTab?:
                       router.replace(`/w?ws=${ws.id}${v === 'projects' ? '' : `&tab=${v}`}`, { scroll: false })
                     }}
                   >
-                    <TabsList variant="line" className="-mb-px w-full justify-start [&>[role=tab]]:flex-none">
+                    <TabsList variant="line" className="-mb-px w-full justify-start overflow-x-auto [&>[role=tab]]:flex-none">
                       <TabsTrigger value="projects">Projects</TabsTrigger>
                       <TabsTrigger value="jobs">Jobs</TabsTrigger>
                       <TabsTrigger value="calendar">Calendar</TabsTrigger>
                       <TabsTrigger value="master" className="ml-auto">Master Bucket</TabsTrigger>
+                      {access === 'manage' && <TabsTrigger value="sharing">Sharing</TabsTrigger>}
                       {access === 'manage' && <TabsTrigger value="settings">Settings</TabsTrigger>}
                     </TabsList>
                     <TabsContent value="jobs" className="hidden" />
@@ -126,7 +129,8 @@ export function WorkspaceView({ wsId, initialTab }: { wsId: string; initialTab?:
                 {effectiveTab === 'jobs' && <JobsPanel ws={ws} access={access} />}
                 {effectiveTab === 'calendar' && <ContentCalendar ws={ws} />}
                 {effectiveTab === 'projects' && <ProjectsPanel ws={ws} manage={access === 'manage'} />}
-                {effectiveTab === 'master' && <MasterBucket ws={ws} />}
+                {effectiveTab === 'master' && <MasterBucket ws={ws} manage={access === 'manage'} />}
+                {effectiveTab === 'sharing' && <WorkspaceSharing ws={ws} />}
                 {effectiveTab === 'settings' && <SettingsPanel ws={ws} />}
               </div>
 

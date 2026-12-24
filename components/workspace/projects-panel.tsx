@@ -1,4 +1,6 @@
 'use client'
+import { AppDialog } from '@/components/app-dialog'
+import { DialogTitle } from '@/components/ui/dialog'
 import * as React from 'react'
 import Link from 'next/link'
 import { ChevronRight, Folder } from 'lucide-react'
@@ -19,16 +21,30 @@ export function ProjectsPanel({ ws, manage }: { ws: Workspace; manage: boolean }
   const { projects } = useProjects(ws.id)
   const { create } = useProjectActions()
   const [name, setName] = React.useState('')
+  const [query, setQuery] = React.useState('')
+  const [adding, setAdding] = React.useState(false)
+  const shown = projects.filter((p) => ['manage', 'contribute', 'view'].includes(accessForProject(ws, p.id)) && p.name.toLowerCase().includes(query.trim().toLowerCase()))
   return (
     <div className="flex max-w-3xl flex-col gap-4">
-      {manage && (
-        <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (name.trim()) { create(ws.id, { name: name.trim(), number: Math.max(0, ...projects.map((p) => p.number)) + 1 }); setName('') } }}>
-          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="New project name" aria-label="New project name" />
-          <Button type="submit">Add project</Button>
+      <div className="flex gap-2">
+        <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search projects" aria-label="Search projects" />
+        {manage && <Button onClick={() => { setName(''); setAdding(true) }}>Add project</Button>}
+      </div>
+      <AppDialog open={adding} onOpenChange={setAdding} className="max-w-sm">
+        <form className="flex flex-col gap-3" onSubmit={async (e) => {
+          e.preventDefault()
+          if (!name.trim()) return
+          setAdding(false)
+          if (await create(ws.id, { name: name.trim(), number: Math.max(0, ...projects.map((p) => p.number)) + 1 })) setQuery('')
+        }}>
+          <DialogTitle>Add project</DialogTitle>
+          <Input autoFocus maxLength={200} value={name} onChange={(e) => setName(e.target.value)} placeholder="Project name" aria-label="Project name" />
+          <Button type="submit" className="self-end" disabled={!name.trim()}>Add</Button>
         </form>
-      )}
+      </AppDialog>
+      {query && !shown.length && <p className="text-sm text-muted-foreground">No project matches “{query}”.</p>}
       <ul className="divide-y overflow-hidden rounded-[3px] border bg-card">
-        {projects.filter((p) => ['manage', 'contribute', 'view'].includes(accessForProject(ws, p.id))).map((p) => {
+        {shown.map((p) => {
           const n = projectJobs(jobs, ws.id, p.id).length
           const { due } = totals(p, projectJobs(jobs, ws.id, p.id))
           return (

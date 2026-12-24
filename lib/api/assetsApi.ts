@@ -10,6 +10,12 @@ import { toAsset } from './map'
 export interface AssetContext { workspaceId: string; scope: AssetScope; jobId?: string; revision?: number; category?: string }
 export type NewAsset = AssetContext & ({ file: File } | { link: { url: string; name: string } })
 
+/** Where a Master Bucket file goes when no folder was chosen. */
+export function autoFolder(name: string, kind: Asset['kind']) {
+  if (/logo/i.test(name)) return 'Logos'
+  return { audio: 'Music', video: 'Videos', photo: 'Photos', link: 'Links', document: 'Documents' }[kind]
+}
+
 export function isValidUrl(value: string) {
   try { return ['https:', 'http:'].includes(new URL(value).protocol) } catch { return false }
 }
@@ -104,9 +110,11 @@ export const assetsApi = {
       const base = { id, workspace_id: item.workspaceId, scope: item.scope, job_id: item.jobId ?? null, revision: item.revision ?? null, category: item.category ?? null }
       if ('link' in item) {
         const { url, name } = item.link
+        if (item.scope === 'master') base.category ??= autoFolder(name, 'link')
         return { row: { ...base, name: name.trim() || url, kind: 'link', url, path: null, link_provider: detectLinkProvider(url) ?? null, mime: null, size_bytes: null } }
       }
       const { file } = item
+      if (item.scope === 'master') base.category ??= autoFolder(file.name, kindFromFile(file))
       const safe = file.name.normalize('NFKD').replace(/[^A-Za-z0-9._-]+/g, '_').slice(-120) || 'file'
       return { file, row: { ...base, name: file.name.slice(0, 500), kind: kindFromFile(file), url: null, path: `${item.workspaceId}/${id}/${safe}`, link_provider: null, mime: file.type || null, size_bytes: file.size } }
     })
@@ -119,6 +127,11 @@ export const assetsApi = {
     await Promise.all(made.map((m) => (m.file ? upload(m.row.id, m.row.path!, m.file) : undefined)))
     return made.map((m) => m.row.id)
   },
+  folders: async (): Promise<{ workspaceId: string; name: string }[]> =>
+    (await all((a, b) => supabase().from('asset_folders').select('*').order('workspace_id').order('name').range(a, b))).map((r) => ({ workspaceId: r.workspace_id, name: r.name })),
+  addFolder: async (workspaceId: string, name: string) => void unwrap(await supabase().from('asset_folders').insert({ workspace_id: workspaceId, name: name.trim() })),
+  removeFolder: async (workspaceId: string, name: string) => void unwrap(await supabase().from('asset_folders').delete().eq('workspace_id', workspaceId).eq('name', name)),
+  move: async (ids: string[], folder: string) => void unwrap(await supabase().rpc('move_assets', { p_ids: ids, p_folder: folder })),
   link: async (jobId: string, ids: string[]) => void unwrap(await supabase().rpc('link_assets', { p_job: jobId, p_ids: ids })),
   unlink: async (jobId: string, assetId: string) => void unwrap(await supabase().rpc('unlink_asset', { p_job: jobId, p_asset: assetId })),
   remove: async (ids: string[]) => {

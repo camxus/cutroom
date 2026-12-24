@@ -28,7 +28,7 @@ The result is `mac/dist/cutONE.dmg`.
 
 ## Accounts (Supabase)
 
-Put `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in `.env.local`, run `supabase/migrations/0001_init.sql` once on a fresh project, then `0002_recurring_jobs.sql` `0003_job_types.sql` and `0004_verified_uploads.sql`, and build.
+Put `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in `.env.local`, run `supabase/migrations/0001_init.sql` once on a fresh project, then `0002_recurring_jobs.sql` `0003_job_types.sql` `0004_verified_uploads.sql` and `0005_managers_and_folders.sql`, and build.
 
 In Supabase Auth, keep "Confirm email" and "Secure email change" on, and set the Site URL to your web app. Never add the service role key.
 
