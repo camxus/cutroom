@@ -4,7 +4,13 @@ import { supabase, unwrap } from './client'
 export interface Session { id: string; email: string; name: string; first: string; last: string; newEmail?: string; roles: string[]; manager: boolean; muted: string[] }
 
 const redirect = () => ({ emailRedirectTo: webUrl() || undefined })
-const check = <T extends { error: { message: string } | null }>(r: T) => { if (r.error) throw new Error(r.error.message); return r }
+/** Supabase's wording for mail problems means little to someone signing up. */
+function readable(message: string) {
+  if (/email rate limit/i.test(message)) return 'Too many emails were sent recently. Please try again in an hour.'
+  if (/not authorized|sending .*email/i.test(message)) return 'We could not send the verification email. Please contact the studio.'
+  return message
+}
+const check = <T extends { error: { message: string } | null }>(r: T) => { if (r.error) throw new Error(readable(r.error.message)); return r }
 
 export const authApi = {
   session: async (): Promise<Session | null> => {

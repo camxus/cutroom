@@ -3,6 +3,7 @@ import * as React from 'react'
 import type { Access, Role, Workspace } from '@/lib/types'
 import { useSession } from './use-auth'
 import { useProjects } from './use-projects'
+import { useManagers } from './use-workspaces'
 
 /** An owner can preview the client's screens. This changes what is shown, never what the database allows. */
 let preview: 'manager' | 'client' | null = null
@@ -21,9 +22,15 @@ export function useAccess() {
   const { session } = useSession()
   const { role } = useRole()
   const { projects } = useProjects()
+  const { managers } = useManagers()
   const accessFor = React.useCallback(
-    (ws: Workspace): Access => (!session ? 'sign_in' : ws.ownerId === session.id && role === 'manager' ? 'manage' : 'contribute'),
-    [session, role]
+    (ws: Workspace): Access => {
+      if (!session) return 'sign_in'
+      // The owner, or someone the owner added as a manager.
+      const runs = ws.ownerId === session.id || managers.some((m) => m.workspaceId === ws.id && m.email === session.email)
+      return runs && role === 'manager' ? 'manage' : 'contribute'
+    },
+    [session, role, managers]
   )
   const accessForProject = React.useCallback(
     (ws: Workspace, projectId: string): Access => {

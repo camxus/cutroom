@@ -1,3 +1,5 @@
+'use client'
+import * as React from 'react'
 import { AudioLines, FileText, Film, Image as ImageIcon, Link2, Play } from 'lucide-react'
 import type { Asset } from '@/lib/types'
 import { cn } from '@/lib/utils'
@@ -16,13 +18,24 @@ export function FileIcon({ asset, className }: { asset: Asset; className?: strin
   return <Icon className={cn('size-4 text-muted-foreground', className)} aria-hidden="true" />
 }
 
+/** Shown when a file's format has no preview. */
+export function DefaultLogo({ className }: { className?: string }) {
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src="/icon.svg" alt="" className={cn('size-12 opacity-70', className)} />
+}
+
 export function FileThumb({ asset, className }: { asset: Asset; className?: string }) {
   const img = asset.kind === 'photo' ? asset.url : asset.kind === 'video' ? asset.poster : undefined
+  // A photo the browser cannot decode (HEIC, TIFF and the like).
+  const [broken, setBroken] = React.useState<string>()
+  const isPdf = asset.mime === 'application/pdf' || /\.pdf$/i.test(asset.name)
   return (
     <div className={cn('relative flex aspect-video items-center justify-center overflow-hidden bg-secondary', className)}>
-      {img ? (
+      {img && broken !== img ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={img} alt="" className="size-full object-cover" loading="lazy" />
+        <img src={img} alt="" className="size-full object-cover" loading="lazy" onError={() => setBroken(img)} />
+      ) : asset.kind === 'photo' || (asset.kind === 'document' && !asset.excerpt && !isPdf) ? (
+        <DefaultLogo />
       ) : asset.kind === 'document' ? (
         <div className="flex size-full flex-col gap-1 overflow-hidden bg-card p-3 text-left">
           <FileText className="size-4 shrink-0 text-primary" aria-hidden="true" />

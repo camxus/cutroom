@@ -31,6 +31,7 @@ export function useJobActions() {
   return {
     createJobs: useAction(jobsApi.create),
     duplicateJobs: useAction(jobsApi.duplicate),
+    deleteJobs: useAction(jobsApi.remove),
     setStatus: useAction(jobsApi.setStatus),
     updateJob: useAction(jobsApi.update),
     submitRevision: useAction(jobsApi.submitRevision),

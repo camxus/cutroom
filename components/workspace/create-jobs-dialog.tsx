@@ -4,6 +4,7 @@ import { AppDialog } from '@/components/app-dialog'
 import { useDialog } from '@/hooks/use-dialog'
 
 import * as React from 'react'
+import { withinLimit } from '@/lib/upload-limit'
 import { Copy, Paperclip, Plus, Trash2 } from 'lucide-react'
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Textarea } from '@/components/ui/textarea'
@@ -34,7 +35,7 @@ interface Row extends JobDraft {
 
 const blankRow = (): Row => ({ rowId: uid('row'), title: '', description: '', dueDate: '', priority: 'medium', type: 'short', assetIds: [], files: [], repeat: 'none' })
 
-export function CreateJobsDialog({ ws, open, onOpenChange }: { ws: Workspace; open: boolean; onOpenChange: (o: boolean) => void }) {
+export function CreateJobsDialog({ ws, open, onOpenChange, defaultProjectId }: { ws: Workspace; open: boolean; onOpenChange: (o: boolean) => void; defaultProjectId?: string }) {
   const { assets } = useAssets()
   const { createJobs } = useJobActions()
   const { addAssets } = useAssetActions()
@@ -87,8 +88,10 @@ export function CreateJobsDialog({ ws, open, onOpenChange }: { ws: Workspace; op
     if (open) {
       setRows([blankRow()])
       setTouched(false)
+      // Opened from a project page: start on that project.
+      if (defaultProjectId) setProjectId(defaultProjectId)
     }
-  }, [open])
+  }, [open, defaultProjectId])
 
   const update = (rowId: string, patch: Partial<Row>) =>
     setRows((r) => r.map((x) => (x.rowId === rowId ? { ...x, ...patch } : x)))
@@ -237,7 +240,7 @@ export function CreateJobsDialog({ ws, open, onOpenChange }: { ws: Workspace; op
                             <label className="flex flex-col gap-1 text-sm font-medium">
                               Add new asset to this request
                               <span className="text-xs font-normal text-muted-foreground">Saved to this job only, not the Master Bucket.</span>
-                              <Input type="file" multiple onChange={(e) => { const picked = Array.from(e.target.files ?? []); update(row.rowId, { files: [...row.files, ...picked] }); e.target.value = '' }} />
+                              <Input type="file" multiple onChange={(e) => { const picked = withinLimit(Array.from(e.target.files ?? [])); update(row.rowId, { files: [...row.files, ...picked] }); e.target.value = '' }} />
                             </label>
                             {row.files.map((f, n) => (
                               <Button key={`${f.name}-${n}`} type="button" size="sm" variant="outline" className="justify-between" aria-label={`Remove ${f.name}`} onClick={() => update(row.rowId, { files: row.files.filter((_, x) => x !== n) })}>

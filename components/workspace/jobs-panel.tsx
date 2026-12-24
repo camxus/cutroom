@@ -3,7 +3,7 @@ import { RecurringList } from '@/components/workspace/recurring-list'
 
 import * as React from 'react'
 import Link from 'next/link'
-import { Check, ClipboardList, Copy, Inbox, Plus, Search, X } from 'lucide-react'
+import { Check, ClipboardList, Copy, Inbox, Plus, Search, Trash2, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -20,6 +20,7 @@ import { STATUS_LABEL, STATUS_ORDER, formatDate } from '@/lib/job-utils'
 import type { Job, JobStatus, Workspace } from '@/lib/types'
 import { CreateJobsDialog } from './create-jobs-dialog'
 import { DuplicateDialog } from './duplicate-dialog'
+import { DeleteJobsDialog } from './delete-jobs-dialog'
 import { cn } from '@/lib/utils'
 import { toast } from 'sonner'
 
@@ -191,6 +192,7 @@ export function JobsPanel({ ws, access }: { ws: Workspace; access: Access }) {
   const [selected, setSelected] = React.useState<string[]>([])
   const [creating, setCreating] = React.useState(false)
   const [dupIds, setDupIds] = React.useState<string[] | null>(null)
+  const [deleteIds, setDeleteIds] = React.useState<string[] | null>(null)
   const isManager = access === 'manage'
   const canRequest = access === 'contribute' || isManager
 
@@ -276,6 +278,10 @@ export function JobsPanel({ ws, access }: { ws: Workspace; access: Access }) {
             <Copy aria-hidden="true" />
             Duplicate
           </Button>
+          <Button variant="destructive" onClick={() => setDeleteIds(selected)}>
+            <Trash2 aria-hidden="true" />
+            Delete
+          </Button>
           <Button variant="ghost" onClick={() => setSelected([])} className="ml-auto">Clear selection</Button>
         </div>
       )}
@@ -322,7 +328,7 @@ export function JobsPanel({ ws, access }: { ws: Workspace; access: Access }) {
                 <TableHead className="hidden md:table-cell">Priority</TableHead>
                 <TableHead className="hidden lg:table-cell">Delivered by</TableHead>
                 <TableHead className="hidden lg:table-cell">Assets</TableHead>
-                {isManager && <TableHead className="w-12"><span className="sr-only">Actions</span></TableHead>}
+                {isManager && <TableHead className="w-20"><span className="sr-only">Actions</span></TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -359,6 +365,9 @@ export function JobsPanel({ ws, access }: { ws: Workspace; access: Access }) {
                       <Button variant="ghost" size="icon-sm" onClick={() => setDupIds([j.id])} aria-label={`Duplicate ${j.key}`}>
                         <Copy />
                       </Button>
+                      <Button variant="ghost" size="icon-sm" onClick={() => setDeleteIds([j.id])} aria-label={`Delete ${j.key}`}>
+                        <Trash2 />
+                      </Button>
                     </TableCell>
                   )}
                 </TableRow>
@@ -370,6 +379,11 @@ export function JobsPanel({ ws, access }: { ws: Workspace; access: Access }) {
 
       {role !== 'public' && <CreateJobsDialog ws={ws} open={creating} onOpenChange={setCreating} />}
       <DuplicateDialog jobIds={dupIds} onClose={() => setDupIds(null)} onDone={() => setSelected([])} />
+      <DeleteJobsDialog
+        jobs={deleteIds && all.filter((j) => deleteIds.includes(j.id))}
+        onClose={() => setDeleteIds(null)}
+        onDone={() => setSelected((s) => s.filter((id) => !deleteIds?.includes(id)))}
+      />
     </div>
   )
 }

@@ -16,6 +16,19 @@ export function useAssets(workspaceId?: string) {
   return { assets, loading: !!session && q.isPending }
 }
 
+const noFolders: { workspaceId: string; name: string }[] = []
+
+export function useFolders(workspaceId: string) {
+  const { session } = useSession()
+  const q = useQuery({ queryKey: keys.folders, queryFn: assetsApi.folders, enabled: !!session })
+  return {
+    folders: (q.data ?? noFolders).filter((f) => f.workspaceId === workspaceId).map((f) => f.name),
+    addFolder: useAction(assetsApi.addFolder),
+    removeFolder: useAction(assetsApi.removeFolder),
+    moveAssets: useAction(assetsApi.move),
+  }
+}
+
 export function useAssetActions() {
   return {
     addAssets: useAction(assetsApi.add),

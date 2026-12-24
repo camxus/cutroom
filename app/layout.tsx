@@ -7,6 +7,7 @@ import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { ShellFrame } from '@/components/shell/app-shell'
 import { Providers } from '@/components/providers'
+import { UpgradeDialog } from '@/components/billing/upgrade-dialog'
 import './globals.css'
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' })
@@ -33,6 +34,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             <PreviewProvider>
               <DialogProvider>
               <UploadSidebar />
+              <UpgradeDialog />
               <ShellFrame>{children}</ShellFrame>
               </DialogProvider>
             </PreviewProvider>

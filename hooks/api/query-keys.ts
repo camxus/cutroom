@@ -8,6 +8,8 @@ export const keys = {
   billing: (workspaceId: string) => ['db', 'billing', workspaceId] as const,
   comments: (thread: string) => ['db', 'comments', thread] as const,
   recurrences: ['db', 'recurrences'] as const,
+  managers: ['db', 'managers'] as const,
+  folders: ['db', 'folders'] as const,
   activity: ['db', 'activity'] as const,
   public: (slug: string) => ['public', slug] as const,
 }

@@ -101,8 +101,8 @@ export function ProjectView({ wsId, projectId }: { wsId: string; projectId: stri
                   <div className="flex flex-wrap items-center gap-2">
                     {manage && <DuplicateProjectDialog wsId={wsId} project={p} />}
                     {access === 'contribute' && <Button onClick={() => setRequesting(true)}><Plus aria-hidden="true" />Request job</Button>}
-                    {access === 'contribute' && <CreateJobsDialog ws={ws} open={requesting} onOpenChange={setRequesting} />}
-                    {manage && <CreateJobsDialog ws={ws} open={creating} onOpenChange={setCreating} />}
+                    {access === 'contribute' && <CreateJobsDialog ws={ws} defaultProjectId={p.id} open={requesting} onOpenChange={setRequesting} />}
+                    {manage && <CreateJobsDialog ws={ws} defaultProjectId={p.id} open={creating} onOpenChange={setCreating} />}
                     <Button variant="outline" render={<Link href={`/deliverables?ws=${wsId}&project=${p.id}`} />} nativeButton={false}>View deliverables</Button>
                     {manage && <Button onClick={() => setCreating(true)}><Plus aria-hidden="true" />Create job</Button>}
                     {access !== 'view' && <Button disabled={busy || !done(list).length} onClick={invoice}>

@@ -102,6 +102,29 @@ select public.t_denied($$insert into public.assets(id,workspace_id,scope,job_id,
 select public.t_denied($$delete from storage.objects where name='ws1/a1/a.mp4'$$, 'client removes file');
 insert into public.activity_reads(activity_id) select id from public.activity limit 1;
 
+-- co-managers and folders
+reset role; select public.t_as('00000000-0000-0000-0000-00000000000c','stranger@x.co'); set role authenticated;
+select public.t_denied($$insert into public.workspace_managers(workspace_id,email) values ('ws1','stranger@x.co')$$, 'stranger makes self manager');
+select public.t_denied($$insert into public.asset_folders(workspace_id,name) values ('ws1','x')$$, 'stranger adds folder');
+reset role; select public.t_as('00000000-0000-0000-0000-00000000000a','owner@x.co'); set role authenticated;
+insert into public.workspace_managers(workspace_id,email) values ('ws1','stranger@x.co');
+reset role; select public.t_as('00000000-0000-0000-0000-00000000000c','stranger@x.co'); set role authenticated;
+select public.t_ok((select count(*) from public.projects) = 2, 'co-manager sees every project');
+select public.set_job_status(array['j2'],'editing');
+insert into public.asset_folders(workspace_id,name) values ('ws1','Intros');
+insert into public.assets(id,workspace_id,scope,name,kind,url) values ('lnk','ws1','master','ref','link','https://x.co');
+select public.move_assets(array['lnk'],'Intros');
+select public.t_ok((select category from public.assets where id='lnk') = 'Intros', 'co-manager moves files');
+select public.delete_assets(array['lnk']);
+select public.t_denied($$delete from public.workspaces where id='ws1'$$, 'co-manager deletes workspace');
+select public.t_denied($$insert into public.workspace_managers(workspace_id,email) values ('ws1','friend@x.co')$$, 'co-manager adds managers');
+select public.t_denied($$update public.billing set payment='pay me' where workspace_id='ws1'$$, 'co-manager redirects payments');
+delete from public.workspace_managers where email='stranger@x.co';
+select public.t_ok((select count(*) from public.projects) = 0, 'access ends on leaving');
+reset role; select public.t_as('00000000-0000-0000-0000-00000000000b','client@x.co'); set role authenticated;
+select public.t_denied($$select public.move_assets(array['a1'],'x')$$, 'client moves files');
+select public.t_denied('select * from public.workspace_managers', 'client reads managers');
+
 -- recurring jobs
 reset role; select public.t_as('00000000-0000-0000-0000-00000000000a','owner@x.co'); set role authenticated;
 select * from public.create_recurrence('ws1','p2','Weekly reel','','short','medium','{}','week',current_date);

@@ -21,6 +21,10 @@ export const jobsApi = {
   },
   duplicate: async (ids: string[], withAssets: boolean) =>
     (await rpc<{ id: string; key: string }[]>('duplicate_jobs', { p_ids: ids, p_new_ids: ids.map(() => newId('job')), p_with_assets: withAssets })).map((j) => ({ id: j.id, key: j.key })),
+  remove: async (ids: string[]) => {
+    const paths = (await rpc<string[] | null>('delete_jobs', { p_ids: ids })) ?? []
+    if (paths.length) unwrap(await supabase().storage.from('files').remove(paths))
+  },
   setStatus: (ids: string[], status: JobStatus) => rpc('set_job_status', { p_ids: ids, p_status: status }),
   update: (id: string, patch: Partial<Job>, log?: string) =>
     // undefined would be dropped from JSON; null clears the field.

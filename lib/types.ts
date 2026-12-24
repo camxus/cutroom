@@ -148,6 +148,8 @@ export interface Recurrence { id: string; workspaceId: string; projectId: string
 
 export interface JobType { id: string; name: string; price?: number; days: number }
 
+export interface WorkspaceManager { workspaceId: string; email: string; invitedAt: string }
+
 export interface Billing { name: string; address: string; email: string; payment: string }
 
 export interface Comment {

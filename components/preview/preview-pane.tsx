@@ -15,7 +15,7 @@ import { DialogTitle } from '@/components/ui/dialog'
 import { KIND_LABEL, formatBytes, formatDateTime, formatDuration } from '@/lib/job-utils'
 import { downloadAsset } from '@/lib/download'
 import type { Asset } from '@/lib/types'
-import { FileIcon } from '@/components/files/file-visuals'
+import { DefaultLogo, FileIcon } from '@/components/files/file-visuals'
 
 function MediaView({ asset, onError }: { asset: Asset; onError: () => void }) {
   if (asset.kind === 'photo') {
@@ -28,6 +28,14 @@ function MediaView({ asset, onError }: { asset: Asset; onError: () => void }) {
           onError={onError}
           className="max-h-[80dvh] w-full object-contain"
         />
+      </div>
+    )
+  }
+  if (asset.kind === 'document' && !asset.excerpt) {
+    return (
+      <div className="flex flex-col items-center gap-3 bg-secondary p-8 text-center">
+        <DefaultLogo className="size-20" />
+        <p className="text-sm text-muted-foreground">No preview for this format. Download it to open it.</p>
       </div>
     )
   }
@@ -104,7 +112,7 @@ function PreviewBody() {
       aria-label="File preview"
       className="flex h-full min-h-0 flex-col bg-card"
       onKeyDown={(e) => {
-        if (e.target instanceof HTMLVideoElement || e.target instanceof HTMLTextAreaElement) return
+        if (e.target instanceof HTMLVideoElement || e.target instanceof HTMLTextAreaElement || (e.target instanceof HTMLInputElement && e.target.type === 'range')) return
         if (e.key === 'ArrowRight' && !(e.target instanceof HTMLInputElement)) step(1)
         if (e.key === 'ArrowLeft' && !(e.target instanceof HTMLInputElement)) step(-1)
       }}
@@ -133,7 +141,7 @@ function PreviewBody() {
       </div>
 
       <WithComments key={asset.id} asset={asset} start={state.t} focus={state.comment} onError={() => setFailed(true)}
-        media={failed ? <p className="p-6 text-center">This file could not be loaded. Try downloading it.</p> : <MediaView asset={asset} onError={() => setFailed(true)} />}>
+        media={failed ? <div className="flex flex-col items-center gap-3 p-6 text-center"><DefaultLogo className="size-20" /><p>This file could not be shown. Try downloading it.</p></div> : <MediaView asset={asset} onError={() => setFailed(true)} />}>
         <div className="flex flex-col gap-4 p-4">
           <div className="flex flex-wrap gap-2">
             <Button size="sm" onClick={() => downloadAsset(asset)}>

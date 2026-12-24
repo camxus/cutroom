@@ -9,7 +9,7 @@ import { useSession } from '@/hooks/api/use-auth'
 import { useAssets } from '@/hooks/api/use-assets'
 import { useJobs } from '@/hooks/api/use-jobs'
 import { useProjects } from '@/hooks/api/use-projects'
-import { useWorkspaces } from '@/hooks/api/use-workspaces'
+import { useManagers, useWorkspaces } from '@/hooks/api/use-workspaces'
 import type { Access } from '@/lib/types'
 import type { Workspace } from '@/lib/types'
 
@@ -41,7 +41,7 @@ export function EmptyState({
 export function AccessGate({ ws, projectId, children }: { ws?: Workspace; projectId?: string; children: (access: Access) => React.ReactNode }) {
   const { accessFor, accessForProject } = useAccess()
   const { session, loading: signingIn } = useSession()
-  const loading = [useWorkspaces().loading, useProjects().loading, useJobs().loading, useAssets().loading].some(Boolean)
+  const loading = [useWorkspaces().loading, useProjects().loading, useJobs().loading, useAssets().loading, useManagers().loading].some(Boolean)
   const what = projectId ? 'project' : 'workspace'
   if (signingIn || loading) return <p role="status" className="p-6 text-sm text-muted-foreground">Loading…</p>
   if (!session) {

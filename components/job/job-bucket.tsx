@@ -3,6 +3,7 @@ import { kindFromFile } from '@/lib/job-utils'
 import { AppDialog } from '@/components/app-dialog'
 
 import * as React from 'react'
+import { withinLimit } from '@/lib/upload-limit'
 import { Archive, FolderOpen, Link2, Paperclip, Upload } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -11,10 +12,11 @@ import { EmptyState } from '@/components/shell/access-gate'
 import { FileGrid, ViewToggle } from '@/components/files/file-grid'
 import { AddLinkDialog } from '@/components/files/add-link-dialog'
 import { AssetChecklist } from '@/components/files/asset-picker'
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { useAssetActions, useAssets } from '@/hooks/api/use-assets'
 import type { Access } from '@/lib/types'
 import { downloadMany } from '@/lib/download'
-import type { AssetKind, Job, Workspace } from '@/lib/types'
+import type { Asset, AssetKind, Job, Workspace } from '@/lib/types'
 import { DeliverableUploadDialog } from './deliverable-upload-dialog'
 import { toast } from 'sonner'
 
@@ -28,10 +30,25 @@ const TABS: { value: Tab; label: string }[] = [
   { value: 'deliverables', label: 'Deliverables' },
 ]
 
+/** Each tab has its own address, such as #videos or #deliverables. */
+const tabHash = (tab: Tab) => TABS.find((t) => t.value === tab)!.label.toLowerCase()
+const tabFromHash = () => TABS.find((t) => `#${tabHash(t.value)}` === window.location.hash)?.value
+
 export function JobBucket({ job, ws, access }: { job: Job; ws: Workspace; access: Access }) {
   const { assets } = useAssets()
-  const { addAssets, linkAssets, unlinkAsset } = useAssetActions()
-  const [tab, setTab] = React.useState<Tab>(job.revision > 0 ? 'deliverables' : 'video')
+  const { addAssets, linkAssets, unlinkAsset, deleteAssets } = useAssetActions()
+  const [tab, setShownTab] = React.useState<Tab>(() => tabFromHash() ?? (job.revision > 0 ? 'deliverables' : 'video'))
+  const [doomed, setDoomed] = React.useState<Asset | null>(null)
+  const setTab = (next: Tab) => {
+    setShownTab(next)
+    // Replaced, not pushed, so Back still leaves the job.
+    window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#${tabHash(next)}`)
+  }
+  React.useEffect(() => {
+    const follow = () => { const next = tabFromHash(); if (next) setShownTab(next) }
+    window.addEventListener('hashchange', follow)
+    return () => window.removeEventListener('hashchange', follow)
+  }, [])
   const [view, setView] = React.useState<'grid' | 'list'>('grid')
   const [linkOpen, setLinkOpen] = React.useState(false)
   const [pickOpen, setPickOpen] = React.useState(false)
@@ -47,7 +64,8 @@ export function JobBucket({ job, ws, access }: { job: Job; ws: Workspace; access
   const count = (t: Tab) => (t === 'deliverables' ? deliverables.length : sources.filter((a) => a.kind === t).length)
   const list = tab === 'deliverables' ? deliverables : sources.filter((a) => a.kind === tab)
 
-  async function attachFiles(files: File[]) {
+  async function attachFiles(picked: File[]) {
+    const files = withinLimit(picked)
     if (!files.length) return
     const kinds = new Set(files.map(kindFromFile))
     if (kinds.size === 1) setTab([...kinds][0])
@@ -145,9 +163,33 @@ export function JobBucket({ job, ws, access }: { job: Job; ws: Workspace; access
         <FileGrid
           assets={list}
           view={view}
+          onDelete={access === 'manage' && tab === 'deliverables' ? setDoomed : undefined}
           onUnlink={canEdit && tab !== 'deliverables' ? (a) => { unlinkAsset(job.id, a.id).then((ok) => ok !== undefined && toast.message(`Removed ${a.name}`)) } : undefined}
         />
       )}
+
+      <AlertDialog open={doomed !== null} onOpenChange={(o) => !o && setDoomed(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="[overflow-wrap:anywhere]">Delete {doomed?.name}?</AlertDialogTitle>
+            <AlertDialogDescription>Clients will no longer see this file, including in revision history. This cannot be undone.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => {
+                if (!doomed) return
+                const { id, name } = doomed
+                void deleteAssets([id]).then((ok) => ok !== undefined && toast.success(`Deleted ${name}`))
+                setDoomed(null)
+              }}
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AddLinkDialog
         open={linkOpen}

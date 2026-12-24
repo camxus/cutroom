@@ -5,7 +5,8 @@ import { EditableText } from '@/components/editable-text'
 import { EditableTitle } from '@/components/editable-title'
 import * as React from 'react'
 import Link from 'next/link'
-import { ArrowLeft, Calendar, Copy, SearchX, User } from 'lucide-react'
+import { useRouter } from 'next/navigation'
+import { ArrowLeft, Calendar, Copy, SearchX, Trash2, User } from 'lucide-react'
 import { AppShell } from '@/components/shell/app-shell'
 import { AccessGate, EmptyState } from '@/components/shell/access-gate'
 import { Button } from '@/components/ui/button'
@@ -13,6 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { JobEstimate, PriorityMenu, RequestActions } from '@/components/job/job-controls'
 import { ExemptionBadge, StatusLozenge } from '@/components/status-lozenge'
 import { DuplicateDialog } from '@/components/workspace/duplicate-dialog'
+import { DeleteJobsDialog } from '@/components/workspace/delete-jobs-dialog'
 import { generalId } from '@/hooks/api/use-projects'
 import { useWorkspaces } from '@/hooks/api/use-workspaces'
 import { useJobActions, useJobs } from '@/hooks/api/use-jobs'
@@ -32,6 +34,8 @@ export function JobView({ wsId, jobId }: { wsId: string; jobId: string }) {
   const ws = workspaces.find((w) => w.id === wsId)
   const job = jobs.find((j) => j.id === jobId && j.workspaceId === wsId)
   const [dup, setDup] = React.useState(false)
+  const [removing, setRemoving] = React.useState(false)
+  const router = useRouter()
 
   return (
     <AppShell
@@ -103,6 +107,10 @@ export function JobView({ wsId, jobId }: { wsId: string; jobId: string }) {
                         <Copy aria-hidden="true" />
                         Duplicate
                       </Button>
+                      <Button variant="outline" onClick={() => setRemoving(true)}>
+                        <Trash2 aria-hidden="true" />
+                        Delete
+                      </Button>
                     </div>
                   )}
                 </div>
@@ -139,6 +147,7 @@ export function JobView({ wsId, jobId }: { wsId: string; jobId: string }) {
                 </aside>
               </div>
               <DuplicateDialog jobIds={dup ? [job.id] : null} onClose={() => setDup(false)} />
+              <DeleteJobsDialog jobs={removing ? [job] : null} onClose={() => setRemoving(false)} onDone={() => router.replace(`/w?ws=${ws.id}&tab=jobs`)} />
             </div>
           )
         }}

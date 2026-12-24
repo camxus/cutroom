@@ -1,4 +1,4 @@
-import type { Billing, Workspace } from '@/lib/types'
+import type { Billing, Workspace, WorkspaceManager } from '@/lib/types'
 import { all, newId, supabase, unwrap } from './client'
 import { toWorkspace } from './map'
 
@@ -13,6 +13,14 @@ export const workspacesApi = {
     const row = { name: p.name, client: p.client, key: p.key, description: p.description, default_revision_limit: p.defaultRevisionLimit }
     const data = unwrap(await supabase().from('workspaces').update(row).eq('id', id).select('id'))
     if (!data?.length) throw new Error('Only the workspace owner can change these settings.')
+  },
+  managers: async (): Promise<WorkspaceManager[]> =>
+    (await all((a, b) => supabase().from('workspace_managers').select('*').order('workspace_id').order('email').range(a, b)))
+      .map((r) => ({ workspaceId: r.workspace_id, email: r.email, invitedAt: r.invited_at })),
+  addManager: async (workspaceId: string, email: string) => void unwrap(await supabase().from('workspace_managers').insert({ workspace_id: workspaceId, email: email.trim().toLowerCase() })),
+  removeManager: async (workspaceId: string, email: string) => {
+    const rows = unwrap(await supabase().from('workspace_managers').delete().eq('workspace_id', workspaceId).eq('email', email).select('email'))
+    if (!rows?.length) throw new Error('Only the workspace owner can remove managers.')
   },
   billing: async (workspaceId: string): Promise<Billing> => {
     const row = unwrap(await supabase().from('billing').select('name, address, email, payment').eq('workspace_id', workspaceId).maybeSingle())

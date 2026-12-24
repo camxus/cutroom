@@ -2,6 +2,7 @@
 import { AppDialog } from '@/components/app-dialog'
 
 import * as React from 'react'
+import { withinLimit } from '@/lib/upload-limit'
 import { Paperclip, X } from 'lucide-react'
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
@@ -12,6 +13,27 @@ import { useAssetActions } from '@/hooks/api/use-assets'
 import { atRevisionLimit, effectiveLimit, formatBytes } from '@/lib/job-utils'
 import type { Job, Workspace } from '@/lib/types'
 import { toast } from 'sonner'
+
+export const defaultRevision = (job: Job) => (job.revision === 0 || job.status === 'changes_requested' ? 'new' : String(job.revision))
+
+export const revisionItems = (job: Job): Record<string, string> => ({
+  new: `Rev ${job.revision + 1} (new) — submit for review`,
+  ...Object.fromEntries(Array.from({ length: job.revision }, (_, i) => [String(i + 1), `Rev ${i + 1} (add to existing)`])),
+})
+
+/** Uploads deliverables to a job. `target` is 'new' or an existing revision number. */
+export function useSubmitDeliverables(ws: Workspace) {
+  const { submitRevision } = useJobActions()
+  const { addAssets } = useAssetActions()
+  return async (job: Job, files: File[], target: string, note: string) => {
+    const rev = target === 'new' ? job.revision + 1 : Number(target)
+    // Files are stored before the client is asked to review them.
+    const ids = await addAssets(files.map((file) => ({ file, workspaceId: ws.id, scope: 'deliverable' as const, jobId: job.id, revision: rev })))
+    if (!ids) return
+    if (target !== 'new') return void toast.success(`Added ${files.length} file${files.length === 1 ? '' : 's'} to Rev ${rev}`)
+    if ((await submitRevision(job.id, ids as string[], note.trim() || undefined)) !== undefined) toast.success(`Rev ${rev} submitted for review`)
+  }
+}
 
 export function DeliverableUploadDialog({
   job,
@@ -24,8 +46,7 @@ export function DeliverableUploadDialog({
   open: boolean
   onOpenChange: (o: boolean) => void
 }) {
-  const { submitRevision } = useJobActions()
-  const { addAssets } = useAssetActions()
+  const submit = useSubmitDeliverables(ws)
   const [files, setFiles] = React.useState<File[]>([])
   const [target, setTarget] = React.useState('new')
   const [note, setNote] = React.useState('')
@@ -39,29 +60,21 @@ export function DeliverableUploadDialog({
     if (open) {
       setFiles([])
       setNote('')
-      setTarget(job.revision === 0 || job.status === 'changes_requested' ? 'new' : String(job.revision))
+      setTarget(defaultRevision(job))
     }
   }, [open, job.revision, job.status])
 
-  const items: Record<string, string> = {
-    new: `Rev ${next} (new) — submit for review`,
-    ...Object.fromEntries(Array.from({ length: job.revision }, (_, i) => [String(i + 1), `Rev ${i + 1} (add to existing)`])),
-  }
+  const items = revisionItems(job)
 
   return (
     <AppDialog open={open} onOpenChange={onOpenChange} className="sm:max-w-lg">
         <form
           className="flex flex-col gap-4"
-          onSubmit={async (e) => {
+          onSubmit={(e) => {
             e.preventDefault()
             if (!files.length) return
-            const rev = target === 'new' ? next : Number(target)
             onOpenChange(false)
-            // Files are stored before the client is asked to review them.
-            const ids = await addAssets(files.map((file) => ({ file, workspaceId: ws.id, scope: 'deliverable', jobId: job.id, revision: rev })))
-            if (!ids) return
-            if (target !== 'new') return void toast.success(`Added ${files.length} file${files.length === 1 ? '' : 's'} to Rev ${rev}`)
-            if ((await submitRevision(job.id, ids as string[], note.trim() || undefined)) !== undefined) toast.success(`Rev ${next} submitted for review`)
+            void submit(job, files, target, note)
           }}
         >
           <DialogHeader>
@@ -101,7 +114,7 @@ export function DeliverableUploadDialog({
               tabIndex={-1}
               aria-hidden="true"
               onChange={(e) => {
-                const picked = Array.from(e.target.files ?? [])
+                const picked = withinLimit(Array.from(e.target.files ?? []))
                 setFiles((f) => [...f, ...picked])
                 e.target.value = ''
               }}

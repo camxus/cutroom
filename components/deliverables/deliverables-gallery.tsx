@@ -1,8 +1,9 @@
 'use client'
 
 import * as React from 'react'
+import { withinLimit } from '@/lib/upload-limit'
 import Link from 'next/link'
-import { Download, GalleryHorizontalEnd, Trash2 } from 'lucide-react'
+import { Download, GalleryHorizontalEnd, Trash2, UploadCloud } from 'lucide-react'
 import { AppShell } from '@/components/shell/app-shell'
 import { AccessGate, EmptyState } from '@/components/shell/access-gate'
 import { Button } from '@/components/ui/button'
@@ -14,6 +15,7 @@ import { FileGrid, ViewToggle } from '@/components/files/file-grid'
 import { useWorkspaces } from '@/hooks/api/use-workspaces'
 import { useJobs } from '@/hooks/api/use-jobs'
 import { useAssetActions, useAssets } from '@/hooks/api/use-assets'
+import { AssignDeliverablesDialog } from './assign-deliverables-dialog'
 import { STATUS_LABEL, STATUS_ORDER } from '@/lib/job-utils'
 import { downloadMany } from '@/lib/download'
 import type { AssetKind } from '@/lib/types'
@@ -28,6 +30,12 @@ export function DeliverablesGallery({ wsId, projectId }: { wsId: string; project
   const [confirming, setConfirming] = React.useState(false)
   const [selecting, setSelecting] = React.useState(false)
   const stopSelecting = () => { setSelecting(false); setSelected([]) }
+  const [dropped, setDropped] = React.useState<File[]>([])
+  const [dragging, setDragging] = React.useState(false)
+  const dragDepth = React.useRef(0)
+  // Dragging a thumbnail already on the page also reports "Files"; it is not an upload.
+  const ownDrag = React.useRef(false)
+  const isFileDrag = (e: React.DragEvent) => !ownDrag.current && e.dataTransfer.types.includes('Files')
   const ws = workspaces.find((w) => w.id === wsId)
   const [jobFilter, setJobFilter] = React.useState('all')
   const [statusFilter, setStatusFilter] = React.useState('all')
@@ -59,10 +67,49 @@ export function DeliverablesGallery({ wsId, projectId }: { wsId: string; project
       <AccessGate ws={ws} projectId={projectId}>
         {(access) =>
           ws && (
-            <div className="flex flex-col gap-4 p-4 md:p-6">
+            <div
+              className="relative flex min-h-full flex-col gap-4 p-4 md:p-6"
+              onDragStart={() => { ownDrag.current = true }}
+              onDragEnd={() => { ownDrag.current = false }}
+              onDragEnter={(e) => {
+                if (!isFileDrag(e)) return
+                dragDepth.current += 1
+                setDragging(true)
+              }}
+              // Always claimed, so a dropped file never replaces the app with itself.
+              onDragOver={(e) => { if (isFileDrag(e)) e.preventDefault() }}
+              onDragLeave={(e) => {
+                if (!isFileDrag(e)) return
+                dragDepth.current = Math.max(0, dragDepth.current - 1)
+                if (dragDepth.current === 0) setDragging(false)
+              }}
+              onDrop={(e) => {
+                if (!isFileDrag(e)) return
+                e.preventDefault()
+                dragDepth.current = 0
+                setDragging(false)
+                if (access !== 'manage') return void toast.error('Only workspace managers can add deliverables')
+                const files = withinLimit(Array.from(e.dataTransfer.files))
+                setDropped((current) => [...current, ...files])
+              }}
+            >
+              {dragging && (
+                <div aria-hidden="true" className="pointer-events-none absolute inset-2 z-30 flex flex-col items-center justify-center gap-2 rounded-[3px] border-2 border-dashed border-primary bg-info-subtle/90">
+                  <UploadCloud className="size-8 text-primary" />
+                  <p className="font-semibold text-primary">{access === 'manage' ? 'Drop files to add deliverables' : 'Only workspace managers can add deliverables'}</p>
+                </div>
+              )}
+              <AssignDeliverablesDialog
+                ws={ws}
+                files={dropped}
+                initialProject={projectId}
+                initialJob={jobFilter === 'all' ? undefined : jobFilter}
+                onRemove={(i) => setDropped((f) => f.filter((_, n) => n !== i))}
+                onClose={() => setDropped([])}
+              />
               <div className="flex flex-col gap-1">
                 <h1 className="text-xl font-semibold tracking-tight">All deliverables</h1>
-                <p className="text-sm text-muted-foreground">Every delivered file across {projectId ? 'this project' : `${ws.client}'s jobs`}, tagged by revision.</p>
+                <p className="text-sm text-muted-foreground">Every delivered file across {projectId ? 'this project' : `${ws.client}'s jobs`}, tagged by revision.{access === 'manage' && ' Drop files here to add more.'}</p>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
