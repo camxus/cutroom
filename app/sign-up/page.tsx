@@ -23,9 +23,9 @@ export default function Page() {
           const to = next?.startsWith('/') && !next.startsWith('//') ? next : '/'
           if (!configured) return void toast.error('Supabase keys are missing')
           try {
-            const signedIn = await authApi.signUp(who as { first: string; last: string; email: string; password: string }, roles)
-            toast.success(signedIn ? 'Account created' : 'Check your email to verify your account')
-            router.push(signedIn ? to : '/sign-in')
+            await authApi.signUp(who as { first: string; last: string; email: string; password: string }, roles)
+            toast.success('Account created')
+            router.push(to)
           } catch (e) { toast.error(e instanceof Error ? e.message : 'Sign-up failed') }
         }} />
       )}

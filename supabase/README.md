@@ -5,7 +5,7 @@
 4. In Authentication > URL Configuration, set your site URL.
 
 ## Email
-Supabase's built-in sender is for testing only (a few emails per hour, to team members only). Before real people sign up, set up your own SMTP under Authentication, then raise the email limit under Rate Limits.
-Keep "Confirm email" on: project invites are matched by email address, so an unverified address would let anyone claim an invite.
+The app needs no email provider. Under Authentication > Sign In / Providers > Email, turn "Confirm email" off.
+Project invites are matched by email address, and without confirmation nobody proves they own one: whoever signs up first with an invited address gets that invite.
 
 `tests.sql` checks the authorization rules. It inserts test users, so run it only on a throwaway Postgres.
