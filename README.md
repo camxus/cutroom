@@ -28,13 +28,9 @@ The result is `mac/dist/cutONE.dmg`.
 
 ## Accounts (Supabase)
 
-<<<<<<< HEAD
 Put `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in `.env.local`, run `supabase/migrations/0001_init.sql` once on a fresh project, then `0002_recurring_jobs.sql` `0003_job_types.sql` `0004_verified_uploads.sql` `0005_managers_and_folders.sql` `0006_delete_jobs.sql` and `0007_pro_uploads.sql`, and build.
 
 Free accounts can upload up to 50 MB per file. To make someone Pro, run the insert shown at the top of `0007_pro_uploads.sql`. Bigger uploads also need a paid Supabase plan with a higher "Global file size limit". Set `NEXT_PUBLIC_UPGRADE_URL` to the page the Upgrade button opens.
-=======
-Put `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in `.env.local`, run `supabase/migrations/0001_init.sql` once on a fresh project, then `0002_recurring_jobs.sql` `0003_job_types.sql` `0004_verified_uploads.sql` and `0005_managers_and_folders.sql`, and build.
->>>>>>> 562c27ff842043bac549dbbaecb2ada5f550f09d
 
 In Supabase Auth, turn "Confirm email" off (Sign In / Providers > Email), and set the Site URL to your web app. Never add the service role key.
 
