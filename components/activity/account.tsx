@@ -63,7 +63,7 @@ function SettingsForm({ user }: { user: Session }) {
       await authApi.updateProfile({ first_name: value('first'), last_name: value('last'), muted })
       if ((edits.next || edits.current) && !(edits.next && edits.current)) throw new Error('Enter both your current and new password.')
       if (edits.next) { await authApi.changePassword(user.email, edits.current, edits.next); done('current', 'next') }
-      if (edits.email) { await authApi.changeEmail(edits.email); done('email'); toast.message('Check your inbox. Your email changes after you verify it.') }
+      if (edits.email) { await authApi.changeEmail(edits.email); done('email'); toast.success('Email updated') }
       done('first', 'last')
       toast.success('Settings saved')
     } catch (err) {
@@ -85,7 +85,7 @@ function SettingsForm({ user }: { user: Session }) {
       <form className="flex flex-col gap-6" onSubmit={submit}>
             <div className="flex flex-col gap-2"><h2 className="font-semibold">Profile</h2>{field('first', 'First name')}{field('last', 'Last name')}</div>
             <div className="flex flex-col gap-2"><h2 className="font-semibold">Change email</h2>
-              <p className="text-sm text-muted-foreground">Current email: {user.email}{user.newEmail && `. Waiting for you to verify ${user.newEmail}.`}</p>
+              <p className="text-sm text-muted-foreground">Current email: {user.email}</p>
               {field('email', 'New email', 'email')}
             </div>
             <div className="flex flex-col gap-2"><h2 className="font-semibold">Change password</h2>{field('current', 'Current password', 'password')}{field('next', 'New password', 'password')}</div>

@@ -34,7 +34,7 @@ function SourceBadge({ asset }: { asset: Asset }) {
   return null
 }
 
-export function FileGrid({ assets, view = 'grid', selectable, selecting, draggableFiles, selected = [], onSelectedChange, onUnlink, onDelete, meta }: FileGridProps) {
+export function FileGrid({ assets, view = 'grid', selectable, selecting, selected = [], onSelectedChange, onUnlink, meta }: FileGridProps) {
   const preview = usePreview()
   const ids = assets.map((a) => a.id)
   const activeId = preview.state ? preview.state.ids[preview.state.index] : undefined

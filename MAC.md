@@ -11,7 +11,7 @@ The app is not notarized: on first launch allow it in System Settings > Privacy 
 
 ## Accounts (Supabase)
 Put NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY in `.env.local`, run the migrations in order, and build.
-In Supabase Auth, keep "Confirm email" and "Secure email change" on, and set the Site URL to your web app. Never add the service role key.
+In Supabase Auth, turn "Confirm email" off (Sign In / Providers > Email), and set the Site URL to your web app. Never add the service role key.
 
 ## Demo data
 Demo data is off unless `NEXT_PUBLIC_USE_MOCKS=true` (in `.env.local`, or the GitHub repository variable of the same name).
