@@ -13,6 +13,9 @@ import { downloadAsset } from '@/lib/download'
 import type { Asset } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
+/** Marks a drag of files already in the app, as opposed to files from the device. */
+export const DRAG_ASSETS = 'application/x-cutone-assets'
+
 export interface FileGridProps {
   assets: Asset[]
   view?: 'grid' | 'list'
@@ -34,7 +37,7 @@ function SourceBadge({ asset }: { asset: Asset }) {
   return null
 }
 
-export function FileGrid({ assets, view = 'grid', selectable, selecting, selected = [], onSelectedChange, onUnlink, meta }: FileGridProps) {
+export function FileGrid({ assets, view = 'grid', selectable, selecting, draggableFiles, selected = [], onSelectedChange, onUnlink, onDelete, meta }: FileGridProps) {
   const preview = usePreview()
   const ids = assets.map((a) => a.id)
   const activeId = preview.state ? preview.state.ids[preview.state.index] : undefined
@@ -221,9 +224,6 @@ export function FileGrid({ assets, view = 'grid', selectable, selecting, selecte
     </ul>
   )
 }
-
-/** Marks a drag of files already in the app, as opposed to files from the device. */
-export const DRAG_ASSETS = 'application/x-cutone-assets'
 
 export function ViewToggle({ view, onChange }: { view: 'grid' | 'list'; onChange: (v: 'grid' | 'list') => void }) {
   return (
