@@ -1,7 +1,6 @@
 'use client'
 
 import * as React from 'react'
-import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Clapperboard, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -71,6 +70,8 @@ export function SignInForm() {
   const { session } = useSession()
   const router = useRouter()
   const next = safe(useSearchParams().get('next'))
+  // Already signed in: skip the form.
+  React.useEffect(() => { if (session) router.replace(next) }, [session, router, next])
   return (
     <main className="flex min-h-dvh items-center justify-center bg-secondary p-4">
       <div className="flex w-full max-w-sm flex-col gap-6">
@@ -80,8 +81,7 @@ export function SignInForm() {
           </span>
           <span className="text-lg font-semibold tracking-tight">cutONE</span>
         </div>
-        <SignInPanel onDone={() => router.push(next)} signUpNext={next} />
-        {session && <Link href="/" className="text-center text-sm text-primary hover:underline">Back to workspaces</Link>}
+        <SignInPanel onDone={() => router.replace(next)} signUpNext={next} />
       </div>
     </main>
   )

@@ -17,7 +17,8 @@ export function useAuthListener() {
     if (!configured) return
     let user: string | undefined
     const { data } = supabase().auth.onAuthStateChange((event, s) => {
-      if (event === 'TOKEN_REFRESHED') return
+      // A refresh only matters if the app thinks you are signed out, e.g. it started while offline.
+      if (event === 'TOKEN_REFRESHED' && queryClient.getQueryData(keys.session)) return
       const changed = user !== s?.user.id
       user = s?.user.id
       // Calling Supabase inside this callback can deadlock, so defer.

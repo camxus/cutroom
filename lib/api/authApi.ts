@@ -1,4 +1,4 @@
-import { supabase, unwrap } from './client'
+import { supabase } from './client'
 
 export interface Session { id: string; email: string; name: string; first: string; last: string; roles: string[]; manager: boolean; muted: string[] }
 
@@ -14,7 +14,8 @@ export const authApi = {
   session: async (): Promise<Session | null> => {
     const user = (await supabase().auth.getSession()).data.session?.user
     if (!user?.email) return null
-    const rows = unwrap(await supabase().from('user_roles').select('role').eq('user_id', user.id).eq('enabled', true)) ?? []
+    // A failed role lookup (offline, server hiccup) must not look like being signed out.
+    const rows = (await supabase().from('user_roles').select('role').eq('user_id', user.id).eq('enabled', true)).data ?? []
     const meta = user.user_metadata
     const roles: string[] = rows.length ? rows.map((r) => r.role as string) : (meta.roles ?? ['client'])
     const email = user.email.toLowerCase()
@@ -34,7 +35,8 @@ export const authApi = {
     const { data } = check(await supabase().auth.signUp({ email: v.email, password: v.password, options: { data: { first_name: v.first, last_name: v.last, roles } } }))
     if (!data.session) throw new Error('Turn off "Confirm email" in Supabase to finish setting up sign-up.')
   },
-  signOut: async () => void check(await supabase().auth.signOut()),
+  // 'local' keeps your other devices (web, Mac, phone) signed in.
+  signOut: async () => void check(await supabase().auth.signOut({ scope: 'local' })),
   saveRoles: async (userId: string, roles: string[]) => {
     const rows = ['video_editor', 'manager', 'client'].map((role) => ({ user_id: userId, role, enabled: roles.includes(role) }))
     check(await supabase().from('user_roles').upsert(rows, { onConflict: 'user_id,role' }))
