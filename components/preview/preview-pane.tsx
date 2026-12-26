@@ -7,6 +7,7 @@ import { ChevronLeft, ChevronRight, Download, ExternalLink, Link2, X, AlertTrian
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { usePreview } from './preview-context'
+import { usePreviewLink } from './use-preview-link'
 import { useJobs } from '@/hooks/api/use-jobs'
 import { useAssets } from '@/hooks/api/use-assets'
 import { openExternal } from '@/lib/native'
@@ -216,6 +217,7 @@ function PreviewBody() {
 
 export function PreviewPane() {
   const { state, close } = usePreview()
+  usePreviewLink()
   return (
     <AppDialog open={!!state} onOpenChange={(o) => !o && close()} className="flex h-[90dvh] w-[90vw] max-w-[90vw] flex-col gap-0 overflow-hidden rounded-[3px] p-0 sm:max-w-[90vw]" showCloseButton={false} fill>
         <DialogTitle className="sr-only">File preview</DialogTitle>

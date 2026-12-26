@@ -76,7 +76,12 @@ export function DialogProvider({ children }: { children: ReactNode }) {
           <Dialog
             key={d.id}
             open={d.open}
-            onOpenChange={(open) => { if (!open && dismissible) (d.onDismiss ?? (() => close(d.id)))(); }}
+            onOpenChange={(open, details) => {
+              // Using the upload or download panel is not a click "outside" the dialog.
+              const target = details.event.target;
+              if (!open && details.reason === "outside-press" && target instanceof Element && target.closest("[data-transfers]")) return details.cancel();
+              if (!open && dismissible) (d.onDismiss ?? (() => close(d.id)))();
+            }}
             // unmount only after the close animation has finished
             onOpenChangeComplete={(open) => { if (!open) setStack((prev) => prev.filter((x) => x.id !== d.id)); }}
           >

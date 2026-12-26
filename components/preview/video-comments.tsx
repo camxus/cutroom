@@ -105,7 +105,7 @@ export function WithComments({ asset, start, focus, media, onError, children }: 
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
-      <div className="flex min-w-0 shrink-0 flex-col justify-center bg-secondary lg:flex-1 lg:shrink lg:overflow-auto">
+      <div className="flex min-w-0 shrink-0 flex-col justify-center-safe bg-secondary lg:flex-1 lg:shrink lg:overflow-auto">
         {playable ? <>
           {/* The video fits this box whatever its shape, so upright clips are not cropped. */}
           <div className={asset.kind === 'audio' ? 'contents' : 'relative min-h-0 flex-1 bg-foreground max-lg:h-[45dvh] max-lg:flex-none'}>
