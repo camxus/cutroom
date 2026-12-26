@@ -4,11 +4,14 @@ import * as React from 'react'
 import { Maximize, Pause, Play, Repeat, RotateCcw, RotateCw, Volume2, VolumeX } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { tc } from '@/components/stamped'
 import { formatDuration } from '@/lib/job-utils'
 
 const SPEEDS = { '0.5': '0.5×', '1': '1×', '1.25': '1.25×', '1.5': '1.5×', '2': '2×' }
 
-export function PlayerControls({ media, video }: { media: React.RefObject<HTMLVideoElement | null>; video: boolean }) {
+export interface Marker { id: string; t: number; label: string; resolved: boolean }
+
+export function PlayerControls({ media, video, markers = [], selected, onMarker }: { media: React.RefObject<HTMLVideoElement | null>; video: boolean; markers?: Marker[]; selected?: string; onMarker?: (id: string) => void }) {
   const [s, setState] = React.useState({ playing: false, time: 0, duration: 0, muted: false, speed: 1, loop: false })
   React.useEffect(() => {
     const el = media.current
@@ -32,8 +35,23 @@ export function PlayerControls({ media, video }: { media: React.RefObject<HTMLVi
 
   return (
     <div className="flex w-full flex-col gap-1 bg-card px-3 py-2" role="group" aria-label="Player controls">
-      <input type="range" aria-label="Seek" className="h-6 w-full accent-primary" min={0} max={s.duration || 0} step="0.1" value={s.time}
-        onChange={(e) => { if (media.current) media.current.currentTime = Number(e.target.value) }} />
+      <div className="relative">
+        <input type="range" aria-label="Seek" className="block h-6 w-full accent-primary" min={0} max={s.duration || 0} step="0.1" value={s.time}
+          onChange={(e) => { if (media.current) media.current.currentTime = Number(e.target.value) }} />
+        {/* Inset by half the slider thumb, so a marker lines up with the thumb at the same time. */}
+        {s.duration > 0 && <div className="pointer-events-none absolute inset-x-2 top-1/2">
+          {markers.map((m) => {
+            const at = Math.max(0, Math.min(100, (m.t / s.duration) * 100))
+            return <button key={m.id} type="button" onClick={() => onMarker?.(m.id)} aria-label={`Comment at ${tc(m.t)}, ${m.label}`} aria-pressed={selected === m.id}
+              style={{ left: `${at}%` }}
+              className={`group pointer-events-auto absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-yellow-900 focus-visible:ring-2 focus-visible:ring-ring ${m.resolved ? 'bg-card' : 'bg-yellow-300'} ${selected === m.id ? 'z-10 ring-2 ring-yellow-400' : ''}`}>
+              {/* The label slides with its position, so it stays inside the bar at both ends. */}
+              <span aria-hidden="true" style={{ left: '50%', transform: `translateX(-${at}%)` }}
+                className="pointer-events-none absolute bottom-full mb-1 hidden w-max max-w-48 truncate rounded-[3px] bg-yellow-100 px-1 text-xs font-semibold text-yellow-900 group-hover:block group-focus-visible:block">{tc(m.t)} {m.label}</span>
+            </button>
+          })}
+        </div>}
+      </div>
       <div className="flex flex-wrap items-center gap-1">
         <Button variant="ghost" size="icon-sm" className={button} aria-label="Back 10 seconds" onClick={skip(-10)}><RotateCcw /></Button>
         <Button size="icon-sm" className={button} aria-label={s.playing ? 'Pause' : 'Play'} onClick={use((el) => (el.paused ? void el.play().catch(() => {}) : el.pause()))}>{s.playing ? <Pause /> : <Play />}</Button>

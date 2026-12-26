@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
+import { LinkedText } from '@/components/linked-text'
 import { Badge } from '@/components/ui/badge'
 import { StatusLozenge } from '@/components/status-lozenge'
 import { PublicAssetList } from '@/components/public/public-assets'
@@ -76,12 +77,12 @@ export function PublicJobPage({ slug, jobId }: { slug: string; jobId: string }) 
           ) : (
             <ul className="flex flex-col gap-2">
               {comments.map((comment) => (
-                <li key={comment.id} className="rounded-[3px] border bg-card p-3">
+                <li key={comment.id} className="min-w-0 rounded-[3px] border bg-card p-3 wrap-anywhere">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
                     <span className="font-medium text-foreground">{comment.by}</span>
                     <span>{formatDate(comment.createdAt)}</span>
                   </div>
-                  <p className="mt-1 whitespace-pre-wrap text-sm">{comment.text}</p>
+                  <p className="mt-1 whitespace-pre-wrap text-sm"><LinkedText text={comment.text} /></p>
                 </li>
               ))}
             </ul>

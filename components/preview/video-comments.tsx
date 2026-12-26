@@ -34,8 +34,8 @@ export function WithComments({ asset, start, focus, media, onError, children }: 
   const [reply, setReply] = React.useState<string>()
   const [filter, setFilter] = React.useState('all')
   const [internal, setInternal] = React.useState(false)
-  const [dur, setDur] = React.useState(asset.durationSec ?? 0)
   const [sel, setSel] = React.useState<string>()
+  const fromBar = React.useRef(false)
 
   const ws = workspaces.find((w) => w.id === asset.workspaceId)
   const manager = !!ws && accessFor(ws) === 'manage'
@@ -46,6 +46,15 @@ export function WithComments({ asset, start, focus, media, onError, children }: 
   const here = roots.filter((c) => c.rev === rev && match(c))
   const carried = roots.filter((c) => c.rev < rev && !c.resolved && filter !== 'resolved')
 
+  const markers = roots.filter((c) => c.rev === rev && c.t !== null).map((c) => ({ id: c.id, t: c.t!, label: `${c.by}: ${c.text}`, resolved: c.resolved }))
+  const pick = (id: string) => {
+    const c = roots.find((x) => x.id === id)
+    if (!c) return
+    if (!match(c)) setFilter('all')
+    // On narrow screens the list sits under the video, so scrolling to the comment would hide the player.
+    fromBar.current = c.id !== sel && !window.matchMedia('(min-width: 1024px)').matches
+    jump(c)
+  }
   const capture = () => { if (video.current) { video.current.pause(); setAt(video.current.currentTime) } }
   const seek = (t: number) => { if (video.current) { video.current.pause(); video.current.currentTime = t } }
   const jump = (c: C) => {
@@ -54,7 +63,10 @@ export function WithComments({ asset, start, focus, media, onError, children }: 
   }
   const revItems: Record<string, string> = Object.fromEntries(Array.from({ length: topRev }, (_, i) => [String(i + 1), `Rev ${i + 1}`]))
   // Scroll after render, so a comment hidden by the filter is there to scroll to.
-  React.useEffect(() => { if (sel) document.getElementById(`comment-${sel}`)?.scrollIntoView({ block: 'nearest' }) }, [sel])
+  React.useEffect(() => {
+    if (sel && !fromBar.current) document.getElementById(`comment-${sel}`)?.scrollIntoView({ block: 'nearest' })
+    fromBar.current = false
+  }, [sel])
   React.useEffect(() => {
     if (!reply) return
     const cancel = (e: PointerEvent) => {
@@ -89,13 +101,13 @@ export function WithComments({ asset, start, focus, media, onError, children }: 
   }, [canSee])
 
   const row = (c: C) => (
-    <li key={c.id} id={`comment-${c.id}`} className={`rounded-[3px] border p-2 ${sel === c.id ? 'border-yellow-400 bg-yellow-50' : ''}`}>
+    <li key={c.id} id={`comment-${c.id}`} className={`min-w-0 rounded-[3px] border p-2 wrap-anywhere ${sel === c.id ? 'border-yellow-400 bg-yellow-50' : ''}`}>
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         {c.t !== null && <button type="button" onClick={() => jump(c)} className={stampClass}>{tc(c.t)}</button>}
         <span>{c.by}</span>{c.rev !== rev && <span>from Rev {c.rev}</span>}{c.internal && <span>Internal</span>}{c.resolved && <span>Resolved</span>}
       </div>
-      <p className="py-1 break-words"><Stamped text={c.text} onSeek={playable ? seek : undefined} files={[]} /></p>
-      {visible.filter((r) => r.parent === c.id).map((r) => <p key={r.id} className="ml-3 border-l-2 pl-2"><b>{r.by}</b> <Stamped text={r.text} onSeek={playable ? seek : undefined} files={[]} /></p>)}
+      <p className="py-1 whitespace-pre-wrap"><Stamped links text={c.text} onSeek={playable ? seek : undefined} files={[]} /></p>
+      {visible.filter((r) => r.parent === c.id).map((r) => <p key={r.id} className="ml-3 border-l-2 pl-2 whitespace-pre-wrap"><b>{r.by}</b> <Stamped links text={r.text} onSeek={playable ? seek : undefined} files={[]} /></p>)}
       <div className="flex gap-1">
         <Button size="sm" variant="ghost" onClick={() => { setReply(c.id); box.current?.focus() }}>Reply</Button>
         {(manager || c.author === session?.id) && <Button size="sm" variant="ghost" onClick={() => setResolved(c.id, !c.resolved)}>{c.resolved ? 'Reopen' : 'Resolve'}</Button>}
@@ -110,24 +122,15 @@ export function WithComments({ asset, start, focus, media, onError, children }: 
           {/* The video fits this box whatever its shape, so upright clips are not cropped. */}
           <div className={asset.kind === 'audio' ? 'contents' : 'relative min-h-0 flex-1 bg-foreground max-lg:h-[45dvh] max-lg:flex-none'}>
             <video ref={video} src={asset.url} poster={asset.poster} playsInline preload="metadata" onError={onError}
-              onLoadedMetadata={(e) => { setDur(e.currentTarget.duration); if (start !== undefined) e.currentTarget.currentTime = start }}
+              onLoadedMetadata={(e) => { if (start !== undefined) e.currentTarget.currentTime = start }}
               onClick={(e) => (e.currentTarget.paused ? void e.currentTarget.play().catch(() => {}) : e.currentTarget.pause())}
               className={asset.kind === 'audio' ? 'sr-only' : 'absolute inset-0 size-full object-contain'} />
           </div>
-          {asset.kind === 'audio' && <AudioLines className="mx-auto my-8 size-16 text-primary" aria-hidden="true" />}<PlayerControls key={asset.id} media={video} video={asset.kind === 'video'} /></> : media}
+          {asset.kind === 'audio' && <AudioLines className="mx-auto my-8 size-16 text-primary" aria-hidden="true" />}<PlayerControls key={asset.id} media={video} video={asset.kind === 'video'} markers={markers} selected={sel} onMarker={pick} /></> : media}
       </div>
-      <aside aria-label="Comments" className="w-full shrink-0 border-l lg:w-96 lg:overflow-y-auto">
+      <aside aria-label="Comments" className="w-full min-w-0 shrink-0 border-l lg:w-96 lg:overflow-x-hidden lg:overflow-y-auto">
       {canSee && (
         <div className="flex flex-col gap-2 p-3 text-sm">
-          <div className="relative mx-2 my-2 h-1 bg-border">
-            {roots.filter((c) => c.rev === rev && c.t !== null && dur).map((c) => (
-              <button key={c.id} type="button" onClick={() => { if (!match(c)) setFilter('all'); jump(c) }} aria-label={`${tc(c.t!)} ${c.by}: ${c.text}`} aria-pressed={sel === c.id}
-                style={{ left: `${Math.min(100, (c.t! / dur) * 100)}%` }}
-                className={`group absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary focus-visible:ring-2 focus-visible:ring-ring ${sel === c.id ? 'ring-2 ring-yellow-400' : ''}`}>
-                <span aria-hidden="true" className="pointer-events-none absolute bottom-full left-1/2 mb-1 hidden -translate-x-1/2 rounded-[3px] bg-yellow-100 px-1 text-xs font-semibold text-yellow-900 group-hover:block group-focus-visible:block">{tc(c.t!)}</span>
-              </button>
-            ))}
-          </div>
           <div className="flex flex-wrap gap-2">
             <Select value={String(rev)} items={revItems} onValueChange={(v) => v && setRev(Number(v))}>
               <SelectTrigger className="h-8 w-28" aria-label="Comment revision"><SelectValue /></SelectTrigger>

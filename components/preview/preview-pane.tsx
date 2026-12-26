@@ -151,7 +151,7 @@ function PreviewBody() {
             </Button>
           </div>
 
-          <dl className="grid grid-cols-[110px_1fr] gap-x-3 gap-y-2 text-sm">
+          <dl className="grid grid-cols-[110px_minmax(0,1fr)] gap-x-3 gap-y-2 text-sm wrap-anywhere">
             <dt className="text-muted-foreground">Type</dt>
             <dd>{KIND_LABEL[asset.kind]}</dd>
             <dt className="text-muted-foreground">Source</dt>
