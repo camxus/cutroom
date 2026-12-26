@@ -89,6 +89,11 @@ reset role; select public.t_as('00000000-0000-0000-0000-00000000000b','client@x.
 select public.t_ok((select count(*) from public.projects) = 1, 'client sees only the invited project');
 select public.t_ok((select count(*) from public.jobs) = 1, 'client sees only its jobs');
 select public.t_ok((select count(*) from public.comments) = 1, 'client sees no internal comments');
+select public.t_denied($$delete from public.comments where id='c1'$$, 'client deletes another comment');
+insert into public.comments(id,thread,body) values ('c3','j1','mine');
+insert into public.comments(id,thread,body,parent) values ('c4','j1','reply','c3');
+delete from public.comments where id='c3';
+select public.t_ok((select count(*) from public.comments) = 1, 'author deletes own comment and its replies');
 select public.create_jobs('ws1','[{"id":"j3","title":"Request"}]');
 select public.t_ok((select status = 'requested' and project_id = 'p2' from public.jobs where id='j3'), 'client job is a request');
 select public.update_job('j1','{"title":"Better"}');

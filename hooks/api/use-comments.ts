@@ -15,5 +15,6 @@ export function useComments(thread: string) {
     comments: q.data ?? none,
     add: useAction((c: Parameters<typeof commentsApi.add>[0]) => commentsApi.add(c)),
     setResolved: useAction(commentsApi.setResolved),
+    remove: useAction(commentsApi.remove),
   }
 }

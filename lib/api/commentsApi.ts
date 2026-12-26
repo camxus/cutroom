@@ -10,4 +10,9 @@ export const commentsApi = {
     const rows = unwrap(await supabase().from('comments').update({ resolved }).eq('id', id).select('id'))
     if (!rows?.length) throw new Error('You cannot change this comment.')
   },
+  /** Replies go with their comment. */
+  remove: async (id: string) => {
+    const rows = unwrap(await supabase().from('comments').delete().eq('id', id).select('id'))
+    if (!rows?.length) throw new Error('You cannot delete this comment.')
+  },
 }

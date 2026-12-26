@@ -1,8 +1,10 @@
 'use client'
-import { AudioLines } from 'lucide-react'
+import { AudioLines, MoreHorizontal } from 'lucide-react'
 import { PlayerControls } from '@/components/preview/player-controls'
 import * as React from 'react'
 import { Button } from '@/components/ui/button'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { ConfirmDialog } from '@/components/workspace/confirm-dialog'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { Stamped, stampClass, tc } from '@/components/stamped'
@@ -24,7 +26,7 @@ export function WithComments({ asset, start, focus, media, onError, children }: 
   const job = playable ? (asset.jobId ?? asset.id) : asset.id
   const topRev = Math.max(1, asset.revision ?? 1)
   const [rev, setRev] = React.useState(topRev)
-  const { comments: list, add, setResolved } = useComments(job)
+  const { comments: list, add, setResolved, remove } = useComments(job)
   React.useEffect(() => { if (start !== undefined && video.current) video.current.currentTime = start }, [start])
 
   const video = React.useRef<HTMLVideoElement>(null)
@@ -36,6 +38,7 @@ export function WithComments({ asset, start, focus, media, onError, children }: 
   const [internal, setInternal] = React.useState(false)
   const [sel, setSel] = React.useState<string>()
   const fromBar = React.useRef(false)
+  const [doomed, setDoomed] = React.useState<C>()
 
   const ws = workspaces.find((w) => w.id === asset.workspaceId)
   const manager = !!ws && accessFor(ws) === 'manage'
@@ -100,17 +103,38 @@ export function WithComments({ asset, start, focus, media, onError, children }: 
     return () => window.removeEventListener('keydown', key)
   }, [canSee])
 
+  const mine = (c: C) => manager || c.author === session?.id
+  const menu = (c: C) => mine(c) && (
+    <DropdownMenu>
+      <DropdownMenuTrigger render={<Button size="icon-sm" variant="ghost" className="ml-auto shrink-0 max-md:size-11" aria-label={`More actions for ${c.parent ? 'reply' : 'comment'} by ${c.by}`} />}><MoreHorizontal /></DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-32">
+        <DropdownMenuItem variant="destructive" onClick={() => setDoomed(c)}>Delete</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+  const destroy = () => {
+    if (!doomed) return
+    if (reply === doomed.id) { setReply(undefined); setText(''); setAt(null) }
+    void remove(doomed.id)
+  }
+
   const row = (c: C) => (
     <li key={c.id} id={`comment-${c.id}`} className={`min-w-0 rounded-[3px] border p-2 wrap-anywhere ${sel === c.id ? 'border-yellow-400 bg-yellow-50' : ''}`}>
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         {c.t !== null && <button type="button" onClick={() => jump(c)} className={stampClass}>{tc(c.t)}</button>}
         <span>{c.by}</span>{c.rev !== rev && <span>from Rev {c.rev}</span>}{c.internal && <span>Internal</span>}{c.resolved && <span>Resolved</span>}
+        {menu(c)}
       </div>
       <p className="py-1 whitespace-pre-wrap"><Stamped links text={c.text} onSeek={playable ? seek : undefined} files={[]} /></p>
-      {visible.filter((r) => r.parent === c.id).map((r) => <p key={r.id} className="ml-3 border-l-2 pl-2 whitespace-pre-wrap"><b>{r.by}</b> <Stamped links text={r.text} onSeek={playable ? seek : undefined} files={[]} /></p>)}
+      {visible.filter((r) => r.parent === c.id).map((r) => (
+        <div key={r.id} className="ml-3 flex items-start gap-1 border-l-2 pl-2">
+          <p className="min-w-0 flex-1 whitespace-pre-wrap"><b>{r.by}</b> <Stamped links text={r.text} onSeek={playable ? seek : undefined} files={[]} /></p>
+          {menu(r)}
+        </div>
+      ))}
       <div className="flex gap-1">
         <Button size="sm" variant="ghost" onClick={() => { setReply(c.id); box.current?.focus() }}>Reply</Button>
-        {(manager || c.author === session?.id) && <Button size="sm" variant="ghost" onClick={() => setResolved(c.id, !c.resolved)}>{c.resolved ? 'Reopen' : 'Resolve'}</Button>}
+        {mine(c) && <Button size="sm" variant="ghost" onClick={() => setResolved(c.id, !c.resolved)}>{c.resolved ? 'Reopen' : 'Resolve'}</Button>}
       </div>
     </li>
   )
@@ -158,6 +182,9 @@ export function WithComments({ asset, start, focus, media, onError, children }: 
       )}
         {children}
       </aside>
+      <ConfirmDialog open={!!doomed} onClose={() => setDoomed(undefined)} destructive action="Delete" onConfirm={destroy}
+        title={doomed?.parent ? 'Delete reply?' : 'Delete comment?'}
+        description={!doomed?.parent && list.some((r) => r.parent === doomed?.id) ? 'This also deletes all its replies. This cannot be undone.' : 'This cannot be undone.'} />
     </div>
   )
 }
