@@ -106,10 +106,15 @@ export function WithComments({ asset, start, focus, media, onError, children }: 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
       <div className="flex min-w-0 shrink-0 flex-col justify-center bg-secondary lg:flex-1 lg:shrink lg:overflow-auto">
-        {playable ? <><video ref={video} src={asset.url} poster={asset.poster} playsInline preload="metadata" onError={onError}
-          onLoadedMetadata={(e) => { setDur(e.currentTarget.duration); if (start !== undefined) e.currentTarget.currentTime = start }}
-          onClick={(e) => (e.currentTarget.paused ? void e.currentTarget.play().catch(() => {}) : e.currentTarget.pause())}
-          className={asset.kind === 'audio' ? 'sr-only' : 'min-h-0 w-full flex-1 bg-foreground max-lg:max-h-[45dvh]'} />{asset.kind === 'audio' && <AudioLines className="mx-auto my-8 size-16 text-primary" aria-hidden="true" />}<PlayerControls key={asset.id} media={video} video={asset.kind === 'video'} /></> : media}
+        {playable ? <>
+          {/* The video fits this box whatever its shape, so upright clips are not cropped. */}
+          <div className={asset.kind === 'audio' ? 'contents' : 'relative min-h-0 flex-1 bg-foreground max-lg:h-[45dvh] max-lg:flex-none'}>
+            <video ref={video} src={asset.url} poster={asset.poster} playsInline preload="metadata" onError={onError}
+              onLoadedMetadata={(e) => { setDur(e.currentTarget.duration); if (start !== undefined) e.currentTarget.currentTime = start }}
+              onClick={(e) => (e.currentTarget.paused ? void e.currentTarget.play().catch(() => {}) : e.currentTarget.pause())}
+              className={asset.kind === 'audio' ? 'sr-only' : 'absolute inset-0 size-full object-contain'} />
+          </div>
+          {asset.kind === 'audio' && <AudioLines className="mx-auto my-8 size-16 text-primary" aria-hidden="true" />}<PlayerControls key={asset.id} media={video} video={asset.kind === 'video'} /></> : media}
       </div>
       <aside aria-label="Comments" className="w-full shrink-0 border-l lg:w-96 lg:overflow-y-auto">
       {canSee && (

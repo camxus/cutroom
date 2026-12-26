@@ -1,7 +1,10 @@
 'use client'
 import * as React from 'react'
 import Link from 'next/link'
-import { Globe, Loader2, Lock, Plus } from 'lucide-react'
+import { Globe, Loader2, Lock, Plus, Trash2 } from 'lucide-react'
+import { useRouter } from 'next/navigation'
+import { ConfirmDialog } from './confirm-dialog'
+import { DeleteJobsDialog } from './delete-jobs-dialog'
 import { CreateJobsDialog } from './create-jobs-dialog'
 import { toast } from 'sonner'
 import { AppShell } from '@/components/shell/app-shell'
@@ -14,7 +17,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { generalId, useProjectActions, useProjects } from '@/hooks/api/use-projects'
 import { useBilling } from '@/hooks/api/use-workspaces'
-import type { Project } from '@/lib/types'
+import type { Job, Project } from '@/lib/types'
 import { byType, done, downloadInvoice, invoiceNumber, money, totals } from '@/lib/invoice'
 import { StatusLozenge } from '@/components/status-lozenge'
 import { useWorkspaces } from '@/hooks/api/use-workspaces'
@@ -40,6 +43,9 @@ export function ProjectView({ wsId, projectId }: { wsId: string; projectId: stri
   const [tab, setTab] = React.useState('Project')
   const [requesting, setRequesting] = React.useState(false)
   const [creating, setCreating] = React.useState(false)
+  const [deletingJob, setDeletingJob] = React.useState<Job | null>(null)
+  const [deletingProject, setDeletingProject] = React.useState(false)
+  const router = useRouter()
   const ws = workspaces.find((w) => w.id === wsId)
   const p = projects.find((x) => x.id === projectId)
   // Only the changed columns are written, so two people editing different fields keep both.
@@ -51,6 +57,9 @@ export function ProjectView({ wsId, projectId }: { wsId: string; projectId: stri
   const isPublic = p?.sharing.visibility === 'public'
   const list = projectJobs(jobs, wsId, projectId)
   const pending = jobs.filter((j) => j.workspaceId === wsId && j.status === 'requested' && !j.requestDecision && (j.projectId ?? generalId(wsId)) === projectId)
+  // Everything deleting the project removes, including requests the lists above leave out.
+  const jobCount = jobs.filter((j) => j.workspaceId === wsId && j.projectId === projectId).length
+  const isGeneral = projectId === generalId(wsId)
   const items = Object.fromEntries(projects.map((x) => [x.id, x.name]))
 
   return (
@@ -127,6 +136,34 @@ export function ProjectView({ wsId, projectId }: { wsId: string; projectId: stri
                 {/* Stays mounted so unsaved edits survive a tab switch. */}
                 {manage && <div hidden={current !== 'Project Settings'}><ProjectSettings key={p.id} project={p} onSave={save} /></div>}
 
+                {current === 'Project Settings' && (
+                  <section className={`${card} border-destructive/40`}>
+                    <h2 className="font-semibold">Delete project</h2>
+                    <p className="text-sm text-muted-foreground">
+                      {isGeneral
+                        ? 'General holds jobs that have no other project, so it cannot be deleted.'
+                        : 'Removes the project and its jobs. To keep a job, move it to another project first.'}
+                    </p>
+                    {!isGeneral && <Button variant="destructive" className="self-start" onClick={() => setDeletingProject(true)}>Delete project</Button>}
+                  </section>
+                )}
+                <ConfirmDialog
+                  open={deletingProject}
+                  onClose={() => setDeletingProject(false)}
+                  title={`Delete ${p.name}?`}
+                  description={`This removes the project, ${jobCount === 1 ? '1 job' : `${jobCount} jobs`} with their files and comments, its client invites, recurring schedules and share link. This cannot be undone.`}
+                  typeToConfirm={p.name}
+                  action="Delete project"
+                  destructive
+                  onConfirm={() => void actions.remove(p.id).then((left) => {
+                    if (left === undefined) return
+                    if (left) toast.warning(`Deleted ${p.name}, but ${left} files are still in Storage`)
+                    else toast.success(`Deleted ${p.name}`)
+                    router.replace(`/w?ws=${wsId}`)
+                  })}
+                />
+                <DeleteJobsDialog jobs={deletingJob && [deletingJob]} onClose={() => setDeletingJob(null)} />
+
                 {current === 'Project' && (
                   <>
                     <section className={card}>
@@ -176,6 +213,11 @@ export function ProjectView({ wsId, projectId }: { wsId: string; projectId: stri
                                     <SelectTrigger className="h-8 w-40" aria-label={`Project for ${j.key}`}><SelectValue /></SelectTrigger>
                                     <SelectContent>{projects.map((x) => <SelectItem key={x.id} value={x.id}>{x.name}</SelectItem>)}</SelectContent>
                                   </Select>
+                                )}
+                                {manage && (
+                                  <Button variant="ghost" size="icon-sm" onClick={() => setDeletingJob(j)} aria-label={`Delete ${j.key}`}>
+                                    <Trash2 />
+                                  </Button>
                                 )}
                               </div>
                             </li>

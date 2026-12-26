@@ -24,6 +24,17 @@ export async function all<T = Row>(page: (from: number, to: number) => PromiseLi
   }
 }
 
+/** Removes files whose rows are already deleted. Resolves to how many could not be removed. */
+export async function removeFiles(paths: string[]) {
+  let left = 0
+  for (let i = 0; i < paths.length; i += 500) {
+    const batch = paths.slice(i, i + 500)
+    const { error } = await supabase().storage.from('files').remove(batch)
+    if (error) left += batch.length
+  }
+  return left
+}
+
 export type Row = Record<string, any>
 
 export const newId = (prefix: string) => `${prefix}_${crypto.randomUUID().replace(/-/g, '')}`

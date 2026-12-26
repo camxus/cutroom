@@ -24,6 +24,9 @@ export const useManagerActions = () => ({ add: useAction(workspacesApi.addManage
 export const useCreateWorkspace = () => useAction(workspacesApi.create)
 export const useUpdateWorkspace = () => useAction(workspacesApi.update)
 
+export const useDeleteWorkspace = () => useAction(workspacesApi.remove)
+export const useTransferWorkspace = () => useAction(workspacesApi.transfer)
+
 export function useBilling(workspaceId: string) {
   const q = useQuery({ queryKey: keys.billing(workspaceId), queryFn: () => workspacesApi.billing(workspaceId), enabled: !!workspaceId })
   const save = useAction((b: Billing) => workspacesApi.saveBilling(workspaceId, b))

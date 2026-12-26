@@ -1,5 +1,5 @@
 import type { Project } from '@/lib/types'
-import { all, supabase, unwrap } from './client'
+import { all, removeFiles, supabase, unwrap } from './client'
 import { toProject } from './map'
 
 /** Only the columns named in `p`. Sharing changes have their own calls below. */
@@ -26,6 +26,7 @@ export const projectsApi = {
     return id
   },
   update: (id: string, p: Partial<Project>) => changed(supabase().from('projects').update(columns(p)).eq('id', id).select('id')),
+  remove: async (id: string) => removeFiles((unwrap(await supabase().rpc('delete_project', { p_id: id })) ?? []) as string[]),
   /** Publishing, or `newLink`, issues a new public slug and disables the old one. */
   setVisibility: async (id: string, visibility: 'public' | 'private', newLink = false) =>
     void unwrap(await supabase().rpc('set_project_visibility', { p_project: id, p_visibility: visibility, p_regenerate_slug: newLink })),

@@ -26,14 +26,18 @@ export function DefaultLogo({ className }: { className?: string }) {
 
 export function FileThumb({ asset, className }: { asset: Asset; className?: string }) {
   const img = asset.kind === 'photo' ? asset.url : asset.kind === 'video' ? asset.poster : undefined
-  // A photo the browser cannot decode (HEIC, TIFF and the like).
+  // A photo or video the browser cannot decode (HEIC, TIFF and the like).
   const [broken, setBroken] = React.useState<string>()
+  // Videos have no stored poster, so the browser draws a frame from the file itself.
+  const frame = asset.kind === 'video' && !img && asset.url ? `${asset.url}#t=0.1` : undefined
   const isPdf = asset.mime === 'application/pdf' || /\.pdf$/i.test(asset.name)
   return (
     <div className={cn('relative flex aspect-video items-center justify-center overflow-hidden bg-secondary', className)}>
       {img && broken !== img ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={img} alt="" className="size-full object-cover" loading="lazy" onError={() => setBroken(img)} />
+        <img src={img} alt="" className="size-full object-contain" loading="lazy" onError={() => setBroken(img)} />
+      ) : frame && broken !== frame ? (
+        <video src={frame} muted playsInline preload="metadata" tabIndex={-1} aria-hidden="true" className="pointer-events-none size-full object-contain" onError={() => setBroken(frame)} />
       ) : asset.kind === 'photo' || (asset.kind === 'document' && !asset.excerpt && !isPdf) ? (
         <DefaultLogo />
       ) : asset.kind === 'document' ? (

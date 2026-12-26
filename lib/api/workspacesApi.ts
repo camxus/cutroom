@@ -1,5 +1,5 @@
 import type { Billing, Workspace, WorkspaceManager } from '@/lib/types'
-import { all, newId, supabase, unwrap } from './client'
+import { all, newId, removeFiles, supabase, unwrap } from './client'
 import { toWorkspace } from './map'
 
 export const workspacesApi = {
@@ -14,6 +14,8 @@ export const workspacesApi = {
     const data = unwrap(await supabase().from('workspaces').update(row).eq('id', id).select('id'))
     if (!data?.length) throw new Error('Only the workspace owner can change these settings.')
   },
+  remove: async (id: string) => removeFiles((unwrap(await supabase().rpc('delete_workspace', { p_ws: id })) ?? []) as string[]),
+  transfer: async (id: string, email: string) => void unwrap(await supabase().rpc('transfer_workspace', { p_ws: id, p_email: email })),
   managers: async (): Promise<WorkspaceManager[]> =>
     (await all((a, b) => supabase().from('workspace_managers').select('*').order('workspace_id').order('email').range(a, b)))
       .map((r) => ({ workspaceId: r.workspace_id, email: r.email, invitedAt: r.invited_at })),

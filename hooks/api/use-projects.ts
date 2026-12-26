@@ -24,6 +24,7 @@ export function useProjectActions() {
   return {
     create: useAction(projectsApi.create),
     update: useAction(projectsApi.update),
+    remove: useAction(projectsApi.remove),
     setVisibility: useAction(projectsApi.setVisibility),
     setRevoked: useAction(projectsApi.setRevoked),
     newToken: useAction(projectsApi.newToken),

@@ -2,15 +2,16 @@
 import * as React from 'react'
 import { useDialog } from '@/hooks/use-dialog'
 
-const Body = ({ node }: { node: React.ReactNode }) => <div className="flex min-h-full flex-col gap-4 p-px">{node}</div>
+// `fill` gives the content the dialog's exact height, so it can fit media inside instead of growing past it.
+const Body = ({ node, fill }: { node: React.ReactNode; fill?: boolean }) => <div className={`flex flex-col gap-4 p-px ${fill ? 'h-full' : 'min-h-full'}`}>{node}</div>
 
-interface Props { open: boolean; onOpenChange: (open: boolean) => void; className?: string; showCloseButton?: boolean; children: React.ReactNode }
+interface Props { open: boolean; onOpenChange: (open: boolean) => void; className?: string; showCloseButton?: boolean; fill?: boolean; children: React.ReactNode }
 
 /** A state-driven dialog, shown through useDialog so it joins the shared stack. */
-export function AppDialog({ open, onOpenChange, className, showCloseButton, children }: Props) {
+export function AppDialog({ open, onOpenChange, className, showCloseButton, fill, children }: Props) {
   const { show, hide, update } = useDialog()
   const id = React.useRef<string | null>(null)
-  const options = { content: Body, contentProps: { node: children }, containerProps: { className }, showCloseButton, onDismiss: () => onOpenChange(false) }
+  const options = { content: Body, contentProps: { node: children, fill }, containerProps: { className }, showCloseButton, onDismiss: () => onOpenChange(false) }
   const latest = React.useRef(options)
   latest.current = options
   React.useLayoutEffect(() => {

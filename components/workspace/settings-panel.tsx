@@ -4,8 +4,11 @@ import * as React from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { useRouter } from 'next/navigation'
+import { Choice } from '@/components/job/job-controls'
 import { useSession } from '@/hooks/api/use-auth'
-import { useBilling } from '@/hooks/api/use-workspaces'
+import { ConfirmDialog } from './confirm-dialog'
+import { useBilling, useDeleteWorkspace, useManagers, useTransferWorkspace } from '@/hooks/api/use-workspaces'
 import type { Billing } from '@/lib/types'
 import { useJobs } from '@/hooks/api/use-jobs'
 import { useUpdateWorkspace } from '@/hooks/api/use-workspaces'
@@ -32,6 +35,65 @@ function BillingForm({ saved, save }: { saved: Billing; save: (b: Billing) => Pr
       ))}
       <Button type="submit" className="self-start">Save invoice details</Button>
     </form>
+  )
+}
+
+function OwnerActions({ ws }: { ws: Workspace }) {
+  const router = useRouter()
+  const { managers } = useManagers()
+  const transfer = useTransferWorkspace()
+  const remove = useDeleteWorkspace()
+  const [heir, setHeir] = React.useState('')
+  const [asking, setAsking] = React.useState<'transfer' | 'delete' | null>(null)
+  const emails = managers.filter((m) => m.workspaceId === ws.id).map((m) => m.email)
+  const chosen = emails.includes(heir) ? heir : ''
+  const card = 'flex flex-col gap-2 rounded-[3px] border bg-card p-4'
+  return (
+    <div className="flex max-w-xl flex-col gap-4">
+      <section className={card}>
+        <h2 className="text-base font-semibold">Transfer ownership</h2>
+        {emails.length === 0 ? (
+          <p className="text-sm text-muted-foreground">To hand this workspace to someone, first add them as a manager on the Sharing tab.</p>
+        ) : (
+          <>
+            <p className="text-sm text-muted-foreground">Choose a manager to become the owner. You stay on as a manager.</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <Choice label="New owner" value={chosen} items={{ '': 'Choose a manager', ...Object.fromEntries(emails.map((e) => [e, e])) }} className="w-64" onChange={setHeir} />
+              <Button variant="outline" disabled={!chosen} onClick={() => setAsking('transfer')}>Transfer ownership</Button>
+            </div>
+          </>
+        )}
+      </section>
+      <section className={`${card} border-destructive/40`}>
+        <h2 className="text-base font-semibold">Delete workspace</h2>
+        <p className="text-sm text-muted-foreground">Removes every project, job and file in it.</p>
+        <Button variant="destructive" className="self-start" onClick={() => setAsking('delete')}>Delete workspace</Button>
+      </section>
+
+      <ConfirmDialog
+        open={asking === 'transfer'}
+        onClose={() => setAsking(null)}
+        title={`Transfer ${ws.name}?`}
+        description={`${chosen} becomes the owner and only they can undo this. You stay on as a manager. The saved invoice details are cleared so the new owner can add their own.`}
+        action="Transfer ownership"
+        onConfirm={() => void transfer(ws.id, chosen).then((ok) => ok !== undefined && toast.success(`${chosen} now owns ${ws.name}`))}
+      />
+      <ConfirmDialog
+        open={asking === 'delete'}
+        onClose={() => setAsking(null)}
+        title={`Delete ${ws.name}?`}
+        description="This removes all of its projects, jobs, files, deliverables, comments and invoice details, for you, your managers and your clients. This cannot be undone."
+        typeToConfirm={ws.name}
+        action="Delete workspace"
+        destructive
+        onConfirm={() => void remove(ws.id).then((left) => {
+          if (left === undefined) return
+          if (left) toast.warning(`Deleted ${ws.name}, but ${left} files are still in Storage`)
+          else toast.success(`Deleted ${ws.name}`)
+          router.replace('/')
+        })}
+      />
+    </div>
   )
 }
 
@@ -109,6 +171,7 @@ export function SettingsPanel({ ws }: { ws: Workspace }) {
       </div>
     </form>
     {ws.ownerId === session?.id && <InvoiceDetails wsId={ws.id} />}
+    {ws.ownerId === session?.id && <OwnerActions ws={ws} />}
     </div>
   )
 }

@@ -20,13 +20,13 @@ import { DefaultLogo, FileIcon } from '@/components/files/file-visuals'
 function MediaView({ asset, onError }: { asset: Asset; onError: () => void }) {
   if (asset.kind === 'photo') {
     return (
-      <div className="flex max-h-[80dvh] items-center justify-center bg-secondary">
+      <div className="relative min-h-0 flex-1 bg-secondary max-lg:h-[60dvh] max-lg:flex-none">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={asset.url}
           alt={asset.name}
           onError={onError}
-          className="max-h-[80dvh] w-full object-contain"
+          className="absolute inset-0 size-full object-contain"
         />
       </div>
     )
@@ -217,7 +217,7 @@ function PreviewBody() {
 export function PreviewPane() {
   const { state, close } = usePreview()
   return (
-    <AppDialog open={!!state} onOpenChange={(o) => !o && close()} className="flex h-[90dvh] w-[90vw] max-w-[90vw] flex-col gap-0 overflow-hidden rounded-[3px] p-0 sm:max-w-[90vw]" showCloseButton={false}>
+    <AppDialog open={!!state} onOpenChange={(o) => !o && close()} className="flex h-[90dvh] w-[90vw] max-w-[90vw] flex-col gap-0 overflow-hidden rounded-[3px] p-0 sm:max-w-[90vw]" showCloseButton={false} fill>
         <DialogTitle className="sr-only">File preview</DialogTitle>
         <PreviewBody />
       </AppDialog>
